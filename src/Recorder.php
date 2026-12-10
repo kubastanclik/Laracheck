@@ -1,0 +1,336 @@
+<?php
+
+namespace Phpguard\Laracheck;
+
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Phpguard\Laracheck\Storage\Storage;
+use Phpguard\Laracheck\Support\ExceptionSerializer;
+use Phpguard\Laracheck\Support\Paths;
+use Phpguard\Laracheck\Support\RequestSerializer;
+use Throwable;
+
+/**
+ * Buffers everything that happens in one unit of work (request, job, scheduled task) under one trace id
+ * and stores it in one go when that unit of work ends (after the response was sent).
+ *
+ * Outside a unit of work (artisan commands, tinker, a queue worker between jobs) only exceptions are kept.
+ */
+class Recorder
+{
+    public const VERSION = '0.1.0';
+
+    private string $traceId;
+
+    /** Inside a request, queued job or scheduled task. */
+    private bool $active = false;
+
+    /** Writing to storage right now: our own queries, mails and HTTP calls must not be recorded. */
+    private bool $storing = false;
+
+    private bool $sampled = true;
+
+    private array $events = [];
+
+    private array $breadcrumbs = [];
+
+    private ?array $user = null;
+
+    private ?Request $request = null;
+
+    private bool $requestSeen = false;
+
+    private float $requestStart = 0.0;
+
+    private int $queryCount = 0;
+
+    private float $queryMs = 0.0;
+
+    private int $cacheHits = 0;
+
+    private int $cacheMisses = 0;
+
+    private bool $capturing = false;
+
+    /** Exceptions already captured; weak so finished exceptions can still be garbage-collected. */
+    private \WeakMap $captured;
+
+    public function __construct(
+        private Application $app,
+        private Storage $storage,
+        private Paths $paths,
+        private ExceptionSerializer $exceptions,
+        private RequestSerializer $requests,
+    ) {
+        $this->captured = new \WeakMap;
+        $this->startTrace(active: false);
+    }
+
+    public function config(string $key, mixed $default = null): mixed
+    {
+        return $this->app['config']->get("laracheck.{$key}", $default);
+    }
+
+    public function enabled(): bool
+    {
+        return (bool) $this->config('enabled', true);
+    }
+
+    public function setStorage(Storage $storage): void
+    {
+        $this->storage = $storage;
+    }
+
+    public function traceId(): string
+    {
+        return $this->traceId;
+    }
+
+    public function isSampled(): bool
+    {
+        return $this->sampled;
+    }
+
+    /** Begin a new unit of work. Buffered events keep the trace id they were recorded with. */
+    public function startTrace(?bool $sampled = null, bool $active = true): void
+    {
+        $this->active = $active;
+        $this->traceId = (string) Str::uuid();
+        $rate = (float) $this->config('sample_rate', 1.0);
+        $this->sampled = $sampled ?? ($rate >= 1.0 || ($rate > 0.0 && mt_rand() / mt_getrandmax() < $rate));
+        $this->breadcrumbs = [];
+        $this->queryCount = 0;
+        $this->queryMs = 0.0;
+        $this->cacheHits = 0;
+        $this->cacheMisses = 0;
+        $this->user = null;
+    }
+
+    public function beginRequest(Request $request): void
+    {
+        // Fresh trace and counters per request (also drops whatever boot/middleware did before, and
+        // gives each request its own trace on long-running servers such as Octane).
+        $this->startTrace($this->requestSeen ? null : $this->sampled);
+
+        $this->requestSeen = true;
+        $this->request = $request;
+        $this->active = true;
+        if ($this->shouldIgnoreRequest($request)) {
+            $this->sampled = false; // dashboard, health checks...: keep exceptions only
+        }
+        $this->requestStart = defined('LARAVEL_START') && ! isset($_SERVER['LARAVEL_OCTANE'])
+            ? LARAVEL_START
+            : microtime(true);
+    }
+
+    /** Stop recording performance data until the next unit of work starts (exceptions are still kept). */
+    public function endTrace(): void
+    {
+        $this->active = false;
+    }
+
+    public function shouldIgnoreRequest(Request $request): bool
+    {
+        $path = ltrim($request->path(), '/');
+        $dashboard = trim((string) $this->config('path', 'laracheck'), '/');
+        $patterns = [...(array) $this->config('ignore_paths', []), $dashboard, $dashboard.'/*'];
+
+        foreach ($patterns as $pattern) {
+            if (fnmatch(ltrim($pattern, '/'), $path) || $path === ltrim($pattern, '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Low-level: add an event to the buffer under the current trace. */
+    public function record(array $event, bool $always = false): void
+    {
+        if ($this->storing || ! $this->enabled() || (! $always && (! $this->sampled || ! $this->active))) {
+            return;
+        }
+
+        $this->events[] = $event + ['trace_id' => $this->traceId, 'timestamp' => microtime(true)];
+
+        if (count($this->events) >= (int) $this->config('max_buffered_events', 1000)) {
+            $this->flush();
+        }
+    }
+
+    public function captureException(Throwable $e, array $context = [], bool $handled = true): void
+    {
+        if ($this->capturing || $this->storing || ! $this->enabled() || isset($this->captured[$e])) {
+            return;
+        }
+
+        foreach ((array) $this->config('ignore_exceptions', []) as $class) {
+            if ($e instanceof $class) {
+                return;
+            }
+        }
+
+        $this->captured[$e] = true;
+        $this->capturing = true; // anything failing below must not recurse into us
+
+        try {
+            $event = [
+                'type' => 'exception',
+                'level' => 'error',
+                'handled' => $handled,
+                'exception' => $this->exceptions->serialize($e),
+                'breadcrumbs' => $this->breadcrumbs,
+                'context' => $context,
+                'runtime' => [
+                    'php' => PHP_VERSION,
+                    'laravel' => $this->app->version(),
+                    'sapi' => PHP_SAPI,
+                ],
+            ];
+
+            if ($this->request) {
+                $event['request'] = $this->requests->serialize($this->request);
+            }
+
+            if ($user = $this->user ?? $this->resolveUser()) {
+                $event['user'] = $user;
+            }
+
+            $this->record($event, always: true);
+        } catch (Throwable) {
+            // never let monitoring break the application
+        } finally {
+            $this->capturing = false;
+        }
+    }
+
+    public function recordRequest(Request $request, int $status): void
+    {
+        $this->record([
+            'type' => 'request',
+            'method' => $request->getMethod(),
+            'route' => $request->route()?->uri(),
+            'url' => $this->requests->url($request),
+            'status' => $status,
+            'duration_ms' => round((microtime(true) - ($this->requestStart ?: microtime(true))) * 1000, 3),
+            'memory_peak' => memory_get_peak_usage(true),
+            'user_id' => ($this->user ?? $this->resolveUser())['id'] ?? null,
+            'ip' => $request->ip(),
+            'query_count' => $this->queryCount,
+            'query_ms' => round($this->queryMs, 3),
+            'cache_hits' => $this->cacheHits,
+            'cache_misses' => $this->cacheMisses,
+        ]);
+    }
+
+    public function recordQuery(string $sql, float $ms, ?string $connection): void
+    {
+        if ($this->storing) {
+            return;
+        }
+
+        $this->queryCount++;
+        $this->queryMs += $ms;
+        $this->addBreadcrumb('query', mb_substr($sql, 0, 500), ['ms' => round($ms, 2)]);
+
+        if ($this->queryCount > (int) $this->config('max_queries_per_trace', 500)) {
+            return;
+        }
+
+        $this->record([
+            'type' => 'query',
+            'sql' => mb_substr($sql, 0, 10000),
+            'connection' => $connection,
+            'duration_ms' => round($ms, 3),
+            'location' => $this->paths->callerLocation(),
+            'timestamp' => microtime(true) - $ms / 1000,
+        ]);
+    }
+
+    public function cacheHit(): void
+    {
+        $this->cacheHits++;
+    }
+
+    public function cacheMiss(): void
+    {
+        $this->cacheMisses++;
+    }
+
+    public function addBreadcrumb(string $type, string $message, array $data = []): void
+    {
+        $this->breadcrumbs[] = array_filter([
+            'type' => $type,
+            'message' => $message,
+            'data' => $data ?: null,
+            'timestamp' => microtime(true),
+        ], fn ($v) => $v !== null);
+
+        $max = (int) $this->config('breadcrumbs', 30);
+        if (count($this->breadcrumbs) > $max) {
+            $this->breadcrumbs = array_slice($this->breadcrumbs, -$max);
+        }
+    }
+
+    public function setUser(?array $user): void
+    {
+        $this->user = $user === null ? null : array_map(fn ($v) => is_scalar($v) ? (string) $v : $v, $user);
+    }
+
+    /** Store buffered events. Called automatically at the end of a request, job and scheduled task. Never throws. */
+    public function flush(): void
+    {
+        if ($this->events === [] || $this->storing) {
+            return;
+        }
+
+        $events = $this->events;
+        $this->events = [];
+        $this->storing = true;
+
+        try {
+            $this->storage->store([
+                'environment' => $this->config('environment'),
+                'release' => $this->config('release'),
+                'server' => $this->config('server'),
+                'events' => $events,
+            ]);
+        } catch (Throwable) {
+            // never let monitoring break the application
+        } finally {
+            $this->storing = false;
+        }
+    }
+
+    public function hasPendingEvents(): bool
+    {
+        return $this->events !== [];
+    }
+
+    private function resolveUser(): ?array
+    {
+        try {
+            if (! $this->app->bound('auth') || ! $this->app->resolved('auth')) {
+                return null;
+            }
+
+            $user = $this->app['auth']->guard()->user();
+            if (! $user) {
+                return null;
+            }
+
+            $data = [];
+            foreach ((array) $this->config('user_fields', ['id']) as $field) {
+                $value = $field === 'id' && method_exists($user, 'getAuthIdentifier') ? $user->getAuthIdentifier() : ($user->{$field} ?? null);
+                if ($value !== null && is_scalar($value)) {
+                    $data[$field] = (string) $value;
+                }
+            }
+
+            return $data ?: null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+}

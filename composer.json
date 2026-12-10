@@ -1,0 +1,59 @@
+{
+    "name": "phpguard/laracheck",
+    "description": "Error tracking and performance monitoring that lives inside your Laravel app: exceptions, requests, SQL (N+1), outgoing HTTP, queues, scheduler, mail and alerts at /laracheck",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "laravel",
+        "monitoring",
+        "error-tracking",
+        "apm",
+        "n+1",
+        "self-hosted"
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/console": "^11.0|^12.0|^13.0",
+        "illuminate/database": "^11.0|^12.0|^13.0",
+        "illuminate/http": "^11.0|^12.0|^13.0",
+        "illuminate/mail": "^11.0|^12.0|^13.0",
+        "illuminate/routing": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "illuminate/view": "^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Phpguard\\Laracheck\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Phpguard\\Laracheck\\Tests\\": "tests/"
+        },
+        "classmap": [
+            "tests/Fixtures.php"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Phpguard\\Laracheck\\LaracheckServiceProvider"
+            ],
+            "aliases": {
+                "Laracheck": "Phpguard\\Laracheck\\Facades\\Laracheck"
+            }
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true
+    }
+}

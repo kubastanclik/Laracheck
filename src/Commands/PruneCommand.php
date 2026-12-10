@@ -1,0 +1,37 @@
+<?php
+
+namespace Phpguard\Laracheck\Commands;
+
+use Illuminate\Console\Command;
+use Phpguard\Laracheck\Support\Db;
+
+class PruneCommand extends Command
+{
+    protected $signature = 'laracheck:prune {--days= : Override laracheck.retention_days}';
+
+    protected $description = 'Delete laracheck events older than the retention period (issues are kept)';
+
+    private const TABLES = ['issue_events', 'request_events', 'query_events', 'outgoing_request_events',
+        'job_events', 'scheduled_task_events', 'notification_events'];
+
+    public function handle(): int
+    {
+        $days = (int) ($this->option('days') ?: config('laracheck.retention_days', 14));
+        $cutoff = now()->subDays($days);
+
+        foreach (self::TABLES as $table) {
+            $deleted = 0;
+            // In chunks so big tables are never locked for long.
+            do {
+                $ids = Db::table($table)->where('occurred_at', '<', $cutoff)->limit(5000)->pluck('id');
+                $deleted += $ids->isEmpty() ? 0 : Db::table($table)->whereIn('id', $ids)->delete();
+            } while ($ids->count() === 5000);
+
+            $this->line("{$table}: {$deleted}");
+        }
+
+        Db::table('alert_notifications')->where('created_at', '<', now()->subDays(max($days, 30)))->delete();
+
+        return self::SUCCESS;
+    }
+}
