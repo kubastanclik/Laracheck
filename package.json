@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "description": "Builds the dashboard CSS shipped in resources/dist. Apps that install laracheck do not need Node.",
+  "scripts": {
+    "build": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --minify && node resources/css/copy-fonts.mjs",
+    "watch": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --watch"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^5.2.0",
+    "@fontsource-variable/geist-mono": "^5.2.0",
+    "@tailwindcss/cli": "^4.1.0",
+    "tailwindcss": "^4.1.0"
+  }
+}

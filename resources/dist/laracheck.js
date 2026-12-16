@@ -9,7 +9,10 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       hit.addEventListener('mousemove', (e) => {
         const box = chart.getBoundingClientRect();
-        tip.style.left = `${e.clientX - box.left}px`;
+        const half = tip.offsetWidth / 2;
+        // keep the (centered) tooltip inside the chart so the card edge never clips it
+        const x = Math.min(Math.max(e.clientX - box.left, half), box.width - half);
+        tip.style.left = `${x}px`;
         tip.style.top = `${e.clientY - box.top}px`;
       });
       hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; });

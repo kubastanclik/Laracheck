@@ -47,6 +47,7 @@ Sprawdzenie działania: `php artisan laracheck:test` zapisuje testowy wyjątek.
 | **Kolejki** | Joby: udane, nieudane i ponawiane, z czasem wykonania i treścią wyjątku. |
 | **Scheduler** | Każde uruchomienie zadania crona, jego status, kod wyjścia i czas. |
 | **Maile i powiadomienia** | Co wysłano, przez jaki kanał i co się nie udało. |
+| **Wygląd** | Jasny i ciemny motyw (według ustawień systemu), działa też na telefonie. |
 | **Alerty** | E-mail, Slack, Discord albo webhook. Wyzwalacze: nowy błąd, regresja, liczba wyjątków, p95 czasu odpowiedzi, nieudane joby i zadania crona. |
 
 ## Jak to działa
@@ -98,6 +99,14 @@ $store = Laracheck::fake();
 - Brak przypisywania błędów do osób i komentarzy.
 
 ## Rozwój
+
+Panel to widoki Blade + Tailwind CSS v4 skompilowany do `resources/dist/laracheck.css` (razem z czcionkami Geist). Gotowy plik jest w repozytorium, więc aplikacje instalujące paczkę nie potrzebują Node. Po zmianie widoków lub `resources/css/laracheck.css`:
+
+```bash
+npm install && npm run build      # albo: npm run watch
+```
+
+Testy:
 
 ```bash
 composer install

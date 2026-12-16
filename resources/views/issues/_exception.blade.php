@@ -18,7 +18,7 @@
     @forelse ($groups as $group)
         @if (! $group['app'] && count($group['frames']) > 1)
             <details class="frame vendor-group">
-                <summary><span class="faint">{{ count($group['frames']) }} ramek frameworka i bibliotek</span></summary>
+                <summary><span>{{ count($group['frames']) }} ramek frameworka i bibliotek</span></summary>
                 <div class="frames nested">
                     @foreach ($group['frames'] as $i => $frame)
                         @include('laracheck::issues._frame', ['frame' => $frame, 'open' => false])

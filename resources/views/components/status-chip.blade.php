@@ -7,4 +7,4 @@
     ];
     [$tone, $label] = $map[$status] ?? ['', $status];
 @endphp
-<span class="chip {{ $tone }}">{{ $label }}</span>
+<span class="chip chip-dot {{ $tone ? 'chip-'.$tone : '' }}">{{ $label }}</span>
