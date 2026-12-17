@@ -22,7 +22,7 @@ class Authorize
             return redirect()->guest(route('login'));
         }
 
-        abort(403, 'Brak dostępu do laracheck. Dodaj swój e-mail do LARACHECK_ALLOWED_EMAILS albo zdefiniuj Gate "viewLaracheck".');
+        abort(403, 'No access to laracheck. Add your e-mail to LARACHECK_ALLOWED_EMAILS or define the "viewLaracheck" gate.');
     }
 
     public static function allows(Request $request): bool

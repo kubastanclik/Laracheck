@@ -5,6 +5,7 @@ namespace Phpguard\Laracheck\Alerts;
 use Illuminate\Support\Str;
 use Phpguard\Laracheck\Models\AlertRule;
 use Phpguard\Laracheck\Models\Issue;
+use Phpguard\Laracheck\Support\I18n;
 
 /** "New issue" and "regression" rules fire right when the exception is stored. */
 class IssueAlerts
@@ -28,11 +29,11 @@ class IssueAlerts
             return;
         }
 
-        $label = $type === 'new_issue' ? 'Nowy błąd' : 'Regresja';
-        $subject = $label.' w '.config('app.name').": {$issue->exception_class}";
+        $replace = ['app' => config('app.name'), 'class' => $issue->exception_class];
+        $subject = $type === 'new_issue' ? I18n::t('New issue in :app: :class', $replace) : I18n::t('Regression in :app: :class', $replace);
         $body = Str::limit($issue->message, 500)."\n"
             .($issue->file ? "{$issue->file}:{$issue->line}\n" : '')
-            .'Środowisko: '.($issue->environment ?? '-').', release: '.($issue->last_release ?? '-');
+            .I18n::t('Environment: :env, release: :release', ['env' => $issue->environment ?? '-', 'release' => $issue->last_release ?? '-']);
 
         foreach ($rules as $rule) {
             $this->dispatcher->send($rule, $subject, $body, route('laracheck.issues.show', $issue));

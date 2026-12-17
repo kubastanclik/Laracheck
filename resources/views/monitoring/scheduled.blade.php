@@ -1,12 +1,14 @@
 @use('Phpguard\Laracheck\Support\Fmt')
-<x-laracheck::layouts.app :period="$period" title="Harmonogram" :crumbs="config('app.name')">
-    <x-laracheck::panel title="Zadania">
+@use('Phpguard\Laracheck\Support\I18n')
+<x-laracheck::layouts.app :period="$period" :title="I18n::t('Scheduler')" :crumbs="config('app.name')">
+    <x-slot:actions><x-laracheck::search :value="$search" :placeholder="I18n::t('Filter tasks…')" /></x-slot:actions>
+    <x-laracheck::panel :title="I18n::t('Tasks')">
         @if ($tasks->isEmpty())
-            <x-laracheck::empty title="Brak uruchomień zadań w tym okresie" hint="Zadania z routes/console.php pojawią się po pierwszym php artisan schedule:run." />
+            <x-laracheck::empty :title="$search ? I18n::t('Nothing matches “:term”.', ['term' => $search]) : I18n::t('No task runs in this period')" :hint="$search ? null : I18n::t('Tasks from routes/console.php show up after the first php artisan schedule:run.')" />
         @else
             <div class="overflow-x-auto">
                 <table class="data">
-                    <thead><tr><th>Zadanie</th><th>Harmonogram</th><th>Ostatni status</th><th>Ostatnio</th><th class="num">Uruchomień</th><th class="num">Nieudanych</th><th class="num">Pominiętych</th><th class="num">Średni czas</th></tr></thead>
+                    <thead><tr><th>{{ I18n::t('Task') }}</th><th>{{ I18n::t('Schedule') }}</th><th>{{ I18n::t('Last status') }}</th><th>{{ I18n::t('Last run') }}</th><th class="num">{{ I18n::t('Runs') }}</th><th class="num">{{ I18n::t('Failed') }}</th><th class="num">{{ I18n::t('Skipped') }}</th><th class="num">{{ I18n::t('Average time') }}</th></tr></thead>
                     <tbody>
                     @foreach ($tasks as $t)
                         <tr>
@@ -26,9 +28,9 @@
         @endif
     </x-laracheck::panel>
     @if ($recent->isNotEmpty())
-        <x-laracheck::panel title="Ostatnie uruchomienia">
+        <x-laracheck::panel :title="I18n::t('Recent runs')">
             <table class="data">
-                <thead><tr><th>Czas</th><th>Zadanie</th><th>Status</th><th>Kod wyjścia</th><th class="num">Czas trwania</th></tr></thead>
+                <thead><tr><th>{{ I18n::t('Time') }}</th><th>{{ I18n::t('Task') }}</th><th>{{ I18n::t('Status') }}</th><th>{{ I18n::t('Exit code') }}</th><th class="num">{{ I18n::t('Duration') }}</th></tr></thead>
                 <tbody>
                 @foreach ($recent as $r)
                     <tr>

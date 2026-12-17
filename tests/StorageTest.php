@@ -11,6 +11,14 @@ use Phpguard\Laracheck\Tests\Support\Payloads;
 
 class StorageTest extends TestCase
 {
+    public function test_exception_events_keep_milliseconds(): void
+    {
+        $at = now()->subMinute()->startOfSecond()->addMilliseconds(852);
+        $this->store([Payloads::exception(['timestamp' => (float) $at->format('U.u')])]);
+
+        $this->assertSame($at->format('Y-m-d H:i:s.v'), \Phpguard\Laracheck\Models\IssueEvent::sole()->occurred_at->format('Y-m-d H:i:s.v'));
+    }
+
     public function test_a_request_to_the_app_is_stored_in_the_app_database(): void
     {
         Route::get('/users/{id}', function () {

@@ -1,9 +1,10 @@
 @props(['status'])
+@use('Phpguard\Laracheck\Support\I18n')
 @php
     $map = [
-        'unresolved' => ['critical', 'Nierozwiązany'], 'resolved' => ['good', 'Rozwiązany'], 'ignored' => ['', 'Ignorowany'],
-        'processed' => ['good', 'OK'], 'failed' => ['critical', 'Błąd'], 'released' => ['warning', 'Ponowiony'],
-        'finished' => ['good', 'OK'], 'skipped' => ['warning', 'Pominięty'],
+        'unresolved' => ['critical', I18n::t('Unresolved')], 'resolved' => ['good', I18n::t('Resolved')], 'ignored' => ['', I18n::t('Ignored')],
+        'processed' => ['good', I18n::t('OK')], 'failed' => ['critical', I18n::t('Failed')], 'released' => ['warning', I18n::t('Retried')],
+        'finished' => ['good', I18n::t('OK')], 'skipped' => ['warning', I18n::t('Skipped')],
     ];
     [$tone, $label] = $map[$status] ?? ['', $status];
 @endphp

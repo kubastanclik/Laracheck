@@ -15,10 +15,10 @@ class Fmt
         $ms = (float) $ms;
 
         return match (true) {
-            $ms >= 60_000 => number_format($ms / 60_000, 1, ',', ' ').' min',
-            $ms >= 1000 => number_format($ms / 1000, 2, ',', ' ').' s',
-            $ms >= 10 => number_format($ms, 0, ',', ' ').' ms',
-            default => number_format($ms, 1, ',', ' ').' ms',
+            $ms >= 60_000 => self::number($ms / 60_000, 1).' min',
+            $ms >= 1000 => self::number($ms / 1000, 2).' s',
+            $ms >= 10 => self::number($ms, 0).' ms',
+            default => self::number($ms, 1).' ms',
         };
     }
 
@@ -27,9 +27,9 @@ class Fmt
         $n = (float) $n;
 
         return match (true) {
-            $n >= 1_000_000 => number_format($n / 1_000_000, 1, ',', ' ').'M',
-            $n >= 10_000 => number_format($n / 1000, 1, ',', ' ').'K',
-            default => number_format($n, 0, ',', ' '),
+            $n >= 1_000_000 => self::number($n / 1_000_000, 1).'M',
+            $n >= 10_000 => self::number($n / 1000, 1).'K',
+            default => self::number($n, 0),
         };
     }
 
@@ -39,12 +39,59 @@ class Fmt
             return '–';
         }
 
-        return number_format(((int) $bytes) / 1048576, 1, ',', ' ').' MB';
+        return (int) $bytes >= 1048576
+            ? self::number(((int) $bytes) / 1048576, 1).' MB'
+            : self::number(max(1, ((int) $bytes) / 1024), 0).' KB';
     }
 
     public static function ago(mixed $time): string
     {
-        return $time ? Carbon::parse($time)->locale('pl')->diffForHumans() : '–';
+        return $time ? Carbon::parse($time)->locale(I18n::locale())->diffForHumans() : '–';
+    }
+
+    /** Decimal and thousands separators of the dashboard language (1,234.5 / 1 234,5). */
+    public static function number(float|int $value, int $decimals): string
+    {
+        return I18n::locale() === 'pl'
+            ? number_format($value, $decimals, ',', "\u{00A0}")
+            : number_format($value, $decimals, '.', ',');
+    }
+
+    /** Milliseconds as m:ss (session and replay lengths). */
+    public static function clock(float|int|null $ms): string
+    {
+        $seconds = (int) round(((float) $ms) / 1000);
+
+        return $seconds >= 3600
+            ? sprintf('%d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60)
+            : sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
+    }
+
+    /** "Chrome 131 · macOS" from a User-Agent header (good enough for a list; not a full parser). */
+    public static function browser(?string $ua): string
+    {
+        if (! $ua) {
+            return '–';
+        }
+
+        $browser = match (true) {
+            (bool) preg_match('#Edg(?:e|A|iOS)?/(\d+)#', $ua, $m) => 'Edge '.$m[1],
+            (bool) preg_match('#(?:OPR|Opera)/(\d+)#', $ua, $m) => 'Opera '.$m[1],
+            (bool) preg_match('#Firefox/(\d+)#', $ua, $m) => 'Firefox '.$m[1],
+            (bool) preg_match('#(?:Chrome|CriOS)/(\d+)#', $ua, $m) => 'Chrome '.$m[1],
+            (bool) preg_match('#Version/(\d+)[\d.]* (?:Mobile/\S+ )?Safari#', $ua, $m) => 'Safari '.$m[1],
+            default => null,
+        };
+        $os = match (true) {
+            str_contains($ua, 'iPhone') || str_contains($ua, 'iPad') => 'iOS',
+            str_contains($ua, 'Android') => 'Android',
+            str_contains($ua, 'Mac OS X') => 'macOS',
+            str_contains($ua, 'Windows') => 'Windows',
+            str_contains($ua, 'Linux') => 'Linux',
+            default => null,
+        };
+
+        return implode(' · ', array_filter([$browser, $os])) ?: mb_substr($ua, 0, 40);
     }
 
     public static function time(mixed $time): string

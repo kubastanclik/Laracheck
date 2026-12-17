@@ -15,6 +15,8 @@ use Phpguard\Laracheck\Commands\AlertsCommand;
 use Phpguard\Laracheck\Commands\InstallCommand;
 use Phpguard\Laracheck\Commands\PruneCommand;
 use Phpguard\Laracheck\Commands\TestCommand;
+use Phpguard\Laracheck\Browser\Injector;
+use Phpguard\Laracheck\Http\Middleware\ApplyPreferences;
 use Phpguard\Laracheck\Http\Middleware\Authorize;
 use Phpguard\Laracheck\Http\Middleware\TrackRequest;
 use Phpguard\Laracheck\Storage\DatabaseStorage;
@@ -53,6 +55,7 @@ class LaracheckServiceProvider extends ServiceProvider
 
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'laracheck');
         Blade::anonymousComponentPath(__DIR__.'/../resources/views/components', 'laracheck');
+        Blade::directive('laracheckBrowser', fn () => '<?php echo app('.Injector::class.'::class)->tag(); ?>');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->registerRoutes();
         $this->registerSqliteFunctions();
@@ -104,12 +107,17 @@ class LaracheckServiceProvider extends ServiceProvider
             return;
         }
 
+        $prefix = trim((string) config('laracheck.path', 'laracheck'), '/');
+
         Route::group([
             'domain' => config('laracheck.domain'),
-            'prefix' => trim((string) config('laracheck.path', 'laracheck'), '/'),
-            'middleware' => [...(array) config('laracheck.middleware', ['web']), Authorize::class],
+            'prefix' => $prefix,
+            'middleware' => [...(array) config('laracheck.middleware', ['web']), Authorize::class, ApplyPreferences::class],
             'as' => 'laracheck.',
         ], fn () => $this->loadRoutesFrom(__DIR__.'/../routes/web.php'));
+
+        // The browser SDK's script and ingest endpoint live on the app's own domain, next to its pages.
+        Route::group(['prefix' => $prefix, 'as' => 'laracheck.'], fn () => $this->loadRoutesFrom(__DIR__.'/../routes/browser.php'));
     }
 
     /** SQLite has no percentile aggregate: register one. Must never break boot (e.g. no database file yet). */

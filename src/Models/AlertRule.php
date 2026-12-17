@@ -3,6 +3,7 @@
 namespace Phpguard\Laracheck\Models;
 
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Phpguard\Laracheck\Support\I18n;
 
 class AlertRule extends Model
 {
@@ -13,13 +14,26 @@ class AlertRule extends Model
     public const THRESHOLD_TYPES = ['error_count', 'slow_requests', 'failed_jobs', 'failed_scheduled_tasks'];
 
     public const LABELS = [
-        'new_issue' => 'Nowy błąd (pierwsze wystąpienie)',
-        'regression' => 'Regresja (rozwiązany błąd wrócił)',
-        'error_count' => 'Liczba wyjątków w oknie czasu ≥ próg',
-        'slow_requests' => 'p95 czasu odpowiedzi (ms) ≥ próg',
-        'failed_jobs' => 'Nieudane joby w oknie czasu ≥ próg',
-        'failed_scheduled_tasks' => 'Nieudane zadania crona w oknie czasu ≥ próg',
+        'new_issue' => 'New issue (first occurrence)',
+        'regression' => 'Regression (a resolved issue came back)',
+        'error_count' => 'Exceptions in the time window ≥ threshold',
+        'slow_requests' => 'p95 response time (ms) ≥ threshold',
+        'failed_jobs' => 'Failed jobs in the time window ≥ threshold',
+        'failed_scheduled_tasks' => 'Failed scheduled tasks in the time window ≥ threshold',
     ];
+
+    public static function label(string $type): string
+    {
+        return match ($type) {
+            'new_issue' => I18n::t('New issue (first occurrence)'),
+            'regression' => I18n::t('Regression (a resolved issue came back)'),
+            'error_count' => I18n::t('Exceptions in the time window ≥ threshold'),
+            'slow_requests' => I18n::t('p95 response time (ms) ≥ threshold'),
+            'failed_jobs' => I18n::t('Failed jobs in the time window ≥ threshold'),
+            'failed_scheduled_tasks' => I18n::t('Failed scheduled tasks in the time window ≥ threshold'),
+            default => $type,
+        };
+    }
 
     protected $table = 'laracheck_alert_rules';
 

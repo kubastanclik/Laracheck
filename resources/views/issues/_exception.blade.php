@@ -1,3 +1,4 @@
+@use('Phpguard\Laracheck\Support\I18n')
 {{-- One exception (class, message, frames). Used for the main exception and each "previous". --}}
 @php
     $frames = $exception['frames'] ?? [];
@@ -18,7 +19,7 @@
     @forelse ($groups as $group)
         @if (! $group['app'] && count($group['frames']) > 1)
             <details class="frame vendor-group">
-                <summary><span>{{ count($group['frames']) }} ramek frameworka i bibliotek</span></summary>
+                <summary><span>{{ I18n::choice(':count framework or vendor frame|:count framework or vendor frames', count($group['frames'])) }}</span></summary>
                 <div class="frames nested">
                     @foreach ($group['frames'] as $i => $frame)
                         @include('laracheck::issues._frame', ['frame' => $frame, 'open' => false])
@@ -31,6 +32,6 @@
             @endforeach
         @endif
     @empty
-        <div class="empty">Brak stack trace.</div>
+        <div class="empty">{{ I18n::t('No stack trace.') }}</div>
     @endforelse
 </div>

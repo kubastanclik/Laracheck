@@ -19,9 +19,10 @@ class RequestController extends Controller
     {
         $period = Period::fromRequest($request);
         $sort = in_array($request->query('sort'), self::SORTS, true) ? $request->query('sort') : 'total';
+        $search = trim((string) $request->query('q'));
         $scope = fn () => Db::table('request_events')->where('occurred_at', '>=', $period->since);
 
-        $routes = $scope()
+        $routes = Db::search($scope(), ['route', 'method'], $search)
             ->selectRaw('method, route, count(*) as total, avg(duration_ms) as avg_ms, max(duration_ms) as max_ms, '
                 .Stats::percentileSql('duration_ms', 0.95).' as p95, '
                 .'sum(case when status_code >= 500 then 1 else 0 end) as server_errors, '
@@ -34,6 +35,7 @@ class RequestController extends Controller
         return view('laracheck::requests.index', [
             'period' => $period,
             'sort' => $sort,
+            'search' => $search,
             'routes' => $routes,
             'series' => Stats::series($scope(), $period),
             'errorSeries' => Stats::series($scope()->where('status_code', '>=', 500), $period),
@@ -46,6 +48,7 @@ class RequestController extends Controller
         $period = Period::fromRequest($request);
         $method = (string) $request->query('method');
         $route = $request->query('route');
+        $search = trim((string) $request->query('q'));
         $scope = fn () => Db::table('request_events')
             ->where('occurred_at', '>=', $period->since)->where('method', $method)
             ->when($route === null || $route === '', fn ($q) => $q->whereNull('route'), fn ($q) => $q->where('route', $route));
@@ -54,7 +57,8 @@ class RequestController extends Controller
             'period' => $period,
             'method' => $method,
             'route' => $route,
-            'slowest' => $scope()->orderByDesc('duration_ms')->limit(50)->get(),
+            'search' => $search,
+            'slowest' => Db::search($scope(), ['url', 'user_id', 'ip'], $search)->orderByDesc('duration_ms')->limit(50)->get(),
             'statuses' => $scope()->selectRaw('status_code, count(*) as c')->groupBy('status_code')->orderBy('status_code')->pluck('c', 'status_code'),
             'p95Series' => Stats::series($scope(), $period, aggregate: Stats::percentileSql('duration_ms', 0.95)),
             'series' => Stats::series($scope(), $period),
@@ -83,6 +87,8 @@ class RequestController extends Controller
 
         abort_if(! $request && ! $job && ! $task && $queries->isEmpty() && $exceptions->isEmpty(), 404);
 
+        $sessionId = $request?->session_id ?? Db::table('browser_page_views')->where('trace_id', $traceId)->value('session_id');
+
         $threshold = config('laracheck.n_plus_one_threshold');
         $repeated = $queries->groupBy('sql_hash')->filter(fn ($g) => $g->count() >= $threshold)->map->count();
 
@@ -96,6 +102,7 @@ class RequestController extends Controller
             'outgoing' => $in('outgoing_request_events')->orderBy('occurred_at')->get(),
             'notifications' => $in('notification_events')->orderBy('occurred_at')->get(),
             'exceptions' => $exceptions,
+            'session' => $sessionId ? Db::table('browser_sessions')->where('id', $sessionId)->first() : null,
         ]);
     }
 }

@@ -1,32 +1,37 @@
 @use('Phpguard\Laracheck\Support\Fmt')
-<x-laracheck::layouts.app title="Błędy" :crumbs="config('app.name')">
+@use('Phpguard\Laracheck\Support\I18n')
+<x-laracheck::layouts.app :title="I18n::t('Issues')" :crumbs="config('app.name')">
+    <x-slot:actions><x-laracheck::search :value="$search" :placeholder="I18n::t('Search by class, message or file…')" /></x-slot:actions>
+
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <nav class="segmented" aria-label="Status">
-            @foreach (['unresolved' => 'Nierozwiązane', 'resolved' => 'Rozwiązane', 'ignored' => 'Ignorowane'] as $key => $label)
-                <a href="{{ route('laracheck.issues.index', ['status' => $key, 'q' => $search ?: null]) }}" class="{{ $status === $key ? 'on' : '' }}">{{ $label }} <span class="ml-1 tabular-nums opacity-60">{{ Fmt::num($counts[$key] ?? 0) }}</span></a>
+        <nav class="segmented" aria-label="{{ I18n::t('Status') }}">
+            @foreach (['unresolved' => I18n::t('Unresolved'), 'resolved' => I18n::t('Resolved'), 'ignored' => I18n::t('Ignored')] as $key => $label)
+                <a href="{{ Fmt::url(['status' => $key, 'page' => null]) }}" class="{{ $status === $key ? 'on' : '' }}">{{ $label }} <span class="ml-1 tabular-nums opacity-60">{{ Fmt::num($counts[$key] ?? 0) }}</span></a>
             @endforeach
         </nav>
-        <form method="GET" class="w-full sm:w-80" role="search">
-            <input type="hidden" name="status" value="{{ $status }}">
-            <input type="search" name="q" value="{{ $search }}" placeholder="Szukaj po klasie lub treści…" aria-label="Szukaj błędów">
-        </form>
+        <nav class="segmented" aria-label="{{ I18n::t('Platform') }}">
+            @foreach ([null => I18n::t('All'), 'php' => I18n::t('Backend'), 'javascript' => I18n::t('Frontend')] as $key => $label)
+                <a href="{{ Fmt::url(['platform' => $key ?: null, 'page' => null]) }}" class="{{ $platform === ($key ?: null) ? 'on' : '' }}">{{ $label }}</a>
+            @endforeach
+        </nav>
     </div>
 
     <x-laracheck::panel>
         @if ($issues->isEmpty())
-            <x-laracheck::empty title="Brak błędów o tym statusie" :hint="$search ? 'Nic nie pasuje do „'.$search.'”.' : null" />
+            <x-laracheck::empty :title="I18n::t('No issues with this status')" :hint="$search ? I18n::t('Nothing matches “:term”.', ['term' => $search]) : null" />
         @else
             <table class="data">
-                <thead><tr><th>Błąd</th><th class="num">Wystąpienia</th><th>Ostatnio</th><th class="hidden md:table-cell">Pierwszy raz</th><th class="hidden md:table-cell">Środowisko</th></tr></thead>
+                <thead><tr><th>{{ I18n::t('Issue') }}</th><th class="num">{{ I18n::t('Events') }}</th><th>{{ I18n::t('Last seen') }}</th><th class="hidden md:table-cell">{{ I18n::t('First seen') }}</th><th class="hidden md:table-cell">{{ I18n::t('Environment') }}</th></tr></thead>
                 <tbody>
                 @foreach ($issues as $issue)
                     <tr>
                         <td class="max-w-0 w-full">
                             <div class="flex items-center gap-2">
+                                <x-laracheck::platform :platform="$issue->platform" />
                                 <a href="{{ route('laracheck.issues.show', [$issue]) }}" class="truncate font-medium">{{ $issue->exception_class }}</a>
-                                @if ($issue->is_regression && $issue->status === 'unresolved')<span class="chip chip-warning">Regresja</span>@endif
+                                @if ($issue->is_regression && $issue->status === 'unresolved')<span class="chip chip-warning">{{ I18n::t('Regression') }}</span>@endif
                             </div>
-                            <div class="truncate text-muted">{{ $issue->message }}</div>
+                            <div class="mt-0.5 truncate text-muted">{{ $issue->message }}</div>
                             @if ($issue->file)<div class="truncate font-mono text-xs text-faint">{{ $issue->file }}:{{ $issue->line }}</div>@endif
                         </td>
                         <td class="num font-medium">{{ Fmt::num($issue->events_count) }}</td>

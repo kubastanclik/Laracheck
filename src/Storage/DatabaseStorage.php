@@ -42,6 +42,11 @@ class DatabaseStorage implements Storage
             if ($event['type'] === 'exception') {
                 if (is_array($event['exception'] ?? null) && isset($event['exception']['class'])) {
                     $this->attempt(fn () => $this->issues->record($event, $meta));
+
+                    // a server exception inside a browser session is one of that session's errors too
+                    if (($event['platform'] ?? 'php') === 'php' && ($session = self::uuid($event['session_id'] ?? null))) {
+                        $this->attempt(fn () => Db::table('browser_sessions')->where('id', $session)->increment('errors_count'));
+                    }
                 }
 
                 continue;
@@ -67,6 +72,25 @@ class DatabaseStorage implements Storage
                     }
                 }));
             }
+        }
+
+        $this->attempt(fn () => $this->identifySessions($rows['request']));
+    }
+
+    /** A browser session learns who its user is from the server requests made in it. */
+    private function identifySessions(array $requests): void
+    {
+        $users = [];
+        foreach ($requests as $row) {
+            if ($row['session_id'] !== null && $row['user_id'] !== null) {
+                $users[$row['session_id']] = $row['user_id'];
+            }
+        }
+
+        foreach ($users as $session => $user) {
+            Db::table('browser_sessions')->where('id', $session)
+                ->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', '!=', $user))
+                ->update(['user_id' => $user]);
         }
     }
 
@@ -103,6 +127,7 @@ class DatabaseStorage implements Storage
             'cache_misses' => (int) ($e['cache_misses'] ?? 0),
             'environment' => $meta['environment'],
             'server' => $meta['server'],
+            'session_id' => self::uuid($e['session_id'] ?? null),
             'occurred_at' => self::time($e),
         ];
     }
@@ -189,6 +214,11 @@ class DatabaseStorage implements Storage
             'failed' => (bool) ($e['failed'] ?? false),
             'occurred_at' => self::time($e),
         ];
+    }
+
+    public static function uuid(mixed $id): ?string
+    {
+        return is_string($id) && Str::isUuid($id) ? strtolower($id) : null;
     }
 
     public static function traceId(array $e): string

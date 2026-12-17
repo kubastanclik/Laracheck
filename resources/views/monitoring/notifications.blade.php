@@ -1,16 +1,18 @@
 @use('Phpguard\Laracheck\Support\Fmt')
-<x-laracheck::layouts.app :period="$period" title="Maile i powiadomienia" :crumbs="config('app.name')">
-    <x-laracheck::panel title="Wysłane" body><x-laracheck::chart :series="$series" label="Liczba wysłanych maili i powiadomień" /></x-laracheck::panel>
-    <x-laracheck::panel title="Według klasy">
+@use('Phpguard\Laracheck\Support\I18n')
+<x-laracheck::layouts.app :period="$period" :title="I18n::t('Mail & notifications')" :crumbs="config('app.name')">
+    <x-slot:actions><x-laracheck::search :value="$search" :placeholder="I18n::t('Filter by class or channel…')" /></x-slot:actions>
+    <x-laracheck::panel :title="I18n::t('Sent')" body><x-laracheck::chart :series="$series" :label="I18n::t('Number of mails and notifications sent')" /></x-laracheck::panel>
+    <x-laracheck::panel :title="I18n::t('By class')">
         @if ($items->isEmpty())
-            <x-laracheck::empty title="Brak maili i powiadomień w tym okresie" />
+            <x-laracheck::empty :title="$search ? I18n::t('Nothing matches “:term”.', ['term' => $search]) : I18n::t('No mail or notifications in this period')" />
         @else
             <table class="data">
-                <thead><tr><th>Typ</th><th>Klasa</th><th>Kanał</th><th class="num">Wysłano</th><th class="num">Błędy</th><th>Ostatnio</th></tr></thead>
+                <thead><tr><th>{{ I18n::t('Type') }}</th><th>{{ I18n::t('Class') }}</th><th>{{ I18n::t('Channel') }}</th><th class="num">{{ I18n::t('Sent') }}</th><th class="num">{{ I18n::t('Failed') }}</th><th>{{ I18n::t('Last') }}</th></tr></thead>
                 <tbody>
                 @foreach ($items as $n)
                     <tr>
-                        <td><span class="chip">{{ $n->kind === 'mail' ? 'Mail' : 'Powiadomienie' }}</span></td>
+                        <td><span class="chip">{{ $n->kind === 'mail' ? I18n::t('Mail') : I18n::t('Notification') }}</span></td>
                         <td class="mono w-full">{{ $n->name }}</td>
                         <td class="text-faint">{{ $n->channel ?? '–' }}</td>
                         <td class="num font-medium">{{ Fmt::num($n->total) }}</td>

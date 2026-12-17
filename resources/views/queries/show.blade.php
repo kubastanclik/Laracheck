@@ -1,21 +1,23 @@
 @use('Phpguard\Laracheck\Support\Fmt')
-<x-laracheck::layouts.app :period="$period" title="Zapytanie SQL" crumbs="Zapytania SQL">
-    <x-laracheck::panel body><pre class="block-code sql">{{ $sample->statement }}</pre></x-laracheck::panel>
-    <x-laracheck::panel title="Wykonania w czasie" body><x-laracheck::chart :series="$series" label="Liczba wykonań zapytania" /></x-laracheck::panel>
+@use('Phpguard\Laracheck\Support\I18n')
+@use('Phpguard\Laracheck\Support\Highlighter')
+<x-laracheck::layouts.app :period="$period" :title="I18n::t('SQL query')" :crumbs="I18n::t('SQL queries')">
+    <x-laracheck::panel body><pre class="block-code sql">{!! Highlighter::sql($sample->statement) !!}</pre></x-laracheck::panel>
+    <x-laracheck::panel :title="I18n::t('Executions over time')" body><x-laracheck::chart :series="$series" :label="I18n::t('Number of executions')" /></x-laracheck::panel>
     <div class="grid gap-5 lg:grid-cols-2">
-        <x-laracheck::panel title="Miejsca w kodzie">
+        <x-laracheck::panel :title="I18n::t('Places in your code')">
             <table class="data">
-                <thead><tr><th>Plik</th><th class="num">Wykonań</th><th class="num">Średnio</th></tr></thead>
+                <thead><tr><th>{{ I18n::t('File') }}</th><th class="num">{{ I18n::t('Executions') }}</th><th class="num">{{ I18n::t('Average') }}</th></tr></thead>
                 <tbody>
                 @foreach ($locations as $l)
-                    <tr><td class="mono w-full">{{ $l->location ?? '(nieznane)' }}</td><td class="num">{{ Fmt::num($l->total) }}</td><td class="num">{{ Fmt::ms($l->avg_ms) }}</td></tr>
+                    <tr><td class="mono w-full">{{ $l->location ?? I18n::t('(unknown)') }}</td><td class="num">{{ Fmt::num($l->total) }}</td><td class="num">{{ Fmt::ms($l->avg_ms) }}</td></tr>
                 @endforeach
                 </tbody>
             </table>
         </x-laracheck::panel>
-        <x-laracheck::panel title="Najwolniejsze wykonania">
+        <x-laracheck::panel :title="I18n::t('Slowest executions')">
             <table class="data">
-                <thead><tr><th>Czas</th><th class="num">Czas trwania</th></tr></thead>
+                <thead><tr><th>{{ I18n::t('Time') }}</th><th class="num">{{ I18n::t('Duration') }}</th></tr></thead>
                 <tbody>
                 @foreach ($slowest as $q)
                     <tr><td class="w-full"><a href="{{ route('laracheck.traces.show', [$q->trace_id]) }}" class="tabular-nums">{{ Fmt::time($q->occurred_at) }}</a></td><td class="num font-medium">{{ Fmt::ms($q->duration_ms) }}</td></tr>

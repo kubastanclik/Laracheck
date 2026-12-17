@@ -1,5 +1,6 @@
 @props(['series' => [], 'unit' => 'count', 'tone' => null, 'label' => ''])
 @use('Phpguard\Laracheck\Support\Fmt')
+@use('Phpguard\Laracheck\Support\I18n')
 @php
     $values = array_map(fn ($p) => (float) $p[1], $series);
     $max = $values ? max($values) : 0;
@@ -11,7 +12,7 @@
             if ($m * $exp >= $max) { $nice = $m * $exp; break; }
         }
     }
-    $format = fn ($v) => $unit === 'ms' ? Fmt::ms($v) : Fmt::num($v);
+    $format = fn ($v) => $unit === 'ms' ? Fmt::ms($v) : ($v < 10 && floor($v) != $v ? Fmt::number($v, 1) : Fmt::num($v));
     $span = count($series) > 1 ? $series[1][0] - $series[0][0] : 3600;
     $timeFormat = $span >= 86400 ? 'd.m' : ($span >= 3600 ? 'd.m H:i' : 'H:i');
 @endphp
@@ -32,7 +33,7 @@
         <div class="chart-x">
             <span>{{ Fmt::wallClock($series[0][0], $timeFormat) }}</span>
             <span>{{ Fmt::wallClock($series[intdiv(count($series), 2)][0], $timeFormat) }}</span>
-            <span>teraz</span>
+            <span>{{ I18n::t('now') }}</span>
         </div>
     @endif
     <div class="chart-tip"></div>

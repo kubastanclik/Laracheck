@@ -10,6 +10,9 @@ class IssueEvent extends Model
 
     protected $table = 'laracheck_issue_events';
 
+    /** occurred_at is dateTime(3): keep the milliseconds (session timelines order events by them). */
+    protected $dateFormat = 'Y-m-d H:i:s.v';
+
     protected function casts(): array
     {
         return ['payload' => 'array', 'occurred_at' => 'datetime'];

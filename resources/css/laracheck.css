@@ -1,5 +1,7 @@
 @import "tailwindcss" source(none);
+@import "@rrweb/replay/dist/style.css";
 @source "../views";
+@source "../js/laracheck.js";
 
 /* Fonts are served by the package itself (no external requests from your dashboard). */
 @font-face { font-family: 'Geist'; font-weight: 100 900; font-display: swap; src: url(geist-latin.woff2) format('woff2');
@@ -13,7 +15,7 @@
 
 /*
  * Semantic tokens. Utilities such as bg-surface / text-muted / border-line read these variables,
- * so the dark theme only redefines the variables (follows the OS setting).
+ * so the dark theme only redefines them: <html data-theme="dark">, or "system" + a dark OS setting.
  */
 @theme {
   --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -33,24 +35,37 @@
   --color-warning: #b7791f;
   --color-good: #1d8a4e;
   --color-highlight: #fff7db;
+  --color-js: #8f7700;
+
+  /* syntax highlighting (stack traces, SQL) */
+  --color-tok-kw: #8b3fd9;
+  --color-tok-str: #1a7f37;
+  --color-tok-var: #0b5cad;
+  --color-tok-num: #b35400;
+  --color-tok-cmt: #8a8a96;
+  --color-tok-fn: #0a7285;
+  --color-tok-cls: #a3470a;
+  --color-tok-id: #0b5cad;
+}
+
+[data-theme=light] { color-scheme: light; }
+
+[data-theme=dark] {
+  color-scheme: dark;
+  --color-canvas: #0d0d10; --color-surface: #15151a; --color-sunken: #1c1c22; --color-line: #2a2a31; --color-line-soft: #222228;
+  --color-ink: #ececf0; --color-muted: #a8a8b3; --color-faint: #74747f; --color-accent: #5c9cf0; --color-series: #4d95ec;
+  --color-critical: #f0595b; --color-warning: #e0a63a; --color-good: #45c07c; --color-highlight: #3a3118; --color-js: #e3c84a;
+  --color-tok-kw: #c79bff; --color-tok-str: #7fdc9f; --color-tok-var: #8cc4ff; --color-tok-num: #ffb46b; --color-tok-cmt: #6f6f7b;
+  --color-tok-fn: #6fd6e6; --color-tok-cls: #f2c27b; --color-tok-id: #8cc4ff;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-canvas: #0d0d10;
-    --color-surface: #15151a;
-    --color-sunken: #1c1c22;
-    --color-line: #2a2a31;
-    --color-line-soft: #222228;
-    --color-ink: #ececf0;
-    --color-muted: #a8a8b3;
-    --color-faint: #74747f;
-    --color-accent: #5c9cf0;
-    --color-series: #4d95ec;
-    --color-critical: #f0595b;
-    --color-warning: #e0a63a;
-    --color-good: #45c07c;
-    --color-highlight: #3a3118;
+  [data-theme=system] {
+    --color-canvas: #0d0d10; --color-surface: #15151a; --color-sunken: #1c1c22; --color-line: #2a2a31; --color-line-soft: #222228;
+    --color-ink: #ececf0; --color-muted: #a8a8b3; --color-faint: #74747f; --color-accent: #5c9cf0; --color-series: #4d95ec;
+    --color-critical: #f0595b; --color-warning: #e0a63a; --color-good: #45c07c; --color-highlight: #3a3118; --color-js: #e3c84a;
+    --color-tok-kw: #c79bff; --color-tok-str: #7fdc9f; --color-tok-var: #8cc4ff; --color-tok-num: #ffb46b; --color-tok-cmt: #6f6f7b;
+    --color-tok-fn: #6fd6e6; --color-tok-cls: #f2c27b; --color-tok-id: #8cc4ff;
   }
 }
 
@@ -87,6 +102,8 @@
   .chip-warning { @apply bg-warning/10 text-warning ring-warning/25; }
   .chip-good { @apply bg-good/8 text-good ring-good/20; }
   .chip-info { @apply bg-accent/8 text-accent ring-accent/20; }
+  .chip-js { @apply bg-js/10 font-mono text-[10.5px] text-js ring-js/30; }
+  .chip:not(.chip-js):not(.chip-info):not(.chip-good):not(.chip-warning):not(.chip-critical) { @apply font-medium; }
 
   .data { @apply w-full border-collapse text-[13px]; }
   .data th { @apply border-b border-line bg-sunken/60 px-4 py-2 text-left text-xs font-medium whitespace-nowrap text-faint; }
@@ -140,4 +157,73 @@
   .chart.critical .chart-bar:not(.zero) { @apply bg-critical; }
   .chart-x { @apply mt-1.5 ml-12 flex justify-between text-[10.5px] text-faint tabular-nums; }
   .chart-tip { @apply pointer-events-none absolute z-10 hidden -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-surface shadow-lg; }
+
+  /* syntax highlighting */
+  .tok-kw { color: var(--color-tok-kw); }
+  .tok-str { color: var(--color-tok-str); }
+  .tok-var { color: var(--color-tok-var); }
+  .tok-num { color: var(--color-tok-num); }
+  .tok-cmt { color: var(--color-tok-cmt); font-style: italic; }
+  .tok-fn { color: var(--color-tok-fn); }
+  .tok-cls { color: var(--color-tok-cls); }
+  .tok-id { color: var(--color-tok-id); }
+
+  .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-sunken px-1 font-sans text-[11px] leading-none font-medium text-faint; }
+
+  /* command palette (Ctrl/Cmd + K) */
+  .palette { @apply m-0 mx-auto mt-[12vh] max-h-none w-[min(640px,calc(100vw-32px))] overflow-visible border-0 bg-transparent p-0 text-ink; }
+  .palette::backdrop { background: rgb(8 8 12 / 0.4); backdrop-filter: blur(2px); }
+  .palette-box { @apply overflow-hidden rounded-xl border border-line bg-surface shadow-[0_24px_60px_-12px_rgb(0_0_0/0.35)]; }
+  .palette-input { @apply flex items-center gap-3 border-b border-line-soft px-4; }
+  .palette-input input { @apply h-13 border-0 bg-transparent px-0 text-[15px] shadow-none focus:border-0 focus:ring-0; }
+  .palette-results { @apply max-h-[min(60vh,440px)] overflow-y-auto p-2; }
+  .palette-group { @apply px-2.5 pt-3 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase first:pt-1; }
+  .palette-results [role=option] a { @apply flex items-center gap-3 rounded-lg px-2.5 py-2 text-ink no-underline; }
+  .palette-results [role=option] svg { @apply size-4 shrink-0 text-faint; }
+  .palette-results [aria-selected=true] a { @apply bg-sunken; }
+  .palette-results [aria-selected=true] svg { @apply text-ink; }
+  .palette-title { @apply block truncate text-[13.5px]; }
+  .palette-sub { @apply block truncate text-xs text-faint; }
+  .palette mark { @apply rounded-sm bg-highlight text-ink; }
+  .palette-dot { @apply mx-[5px] size-1.5 shrink-0 rounded-full bg-faint/60; }
+  .palette-empty { @apply px-3 py-10 text-center text-sm text-faint; }
+  .palette-foot { @apply flex items-center gap-4 border-t border-line-soft px-4 py-2 text-[11.5px] text-faint; }
+  .palette-foot .kbd { @apply mr-0.5; }
+
+  /* settings: theme picker */
+  .theme-option { @apply flex cursor-pointer flex-col gap-2 rounded-xl border border-line bg-surface p-2.5 transition hover:border-faint/60; }
+  .theme-option:has(input:checked) { @apply border-accent ring-3 ring-accent/15; }
+  .theme-option:has(input:focus-visible) { @apply outline-2 outline-offset-2 outline-accent; }
+  .theme-swatch { @apply grid h-16 grid-cols-[28%_1fr] grid-rows-[10px_1fr] gap-1 overflow-hidden rounded-lg border border-line p-1.5; }
+  .theme-swatch span { @apply rounded-[3px]; }
+  .theme-swatch span:first-child { @apply row-span-2; }
+  [data-theme-preview=light] .theme-swatch { background: #f6f6f7; }
+  [data-theme-preview=light] .theme-swatch span { background: #ffffff; box-shadow: 0 0 0 1px #e3e3e7; }
+  [data-theme-preview=dark] .theme-swatch { background: #0d0d10; }
+  [data-theme-preview=dark] .theme-swatch span { background: #1c1c22; box-shadow: 0 0 0 1px #2a2a31; }
+  [data-theme-preview=system] .theme-swatch { background: linear-gradient(135deg, #f6f6f7 50%, #0d0d10 50%); }
+  [data-theme-preview=system] .theme-swatch span { background: rgb(128 128 140 / 0.35); }
+
+  /* session replay */
+  .replay-stage { @apply relative min-h-60 overflow-hidden rounded-lg bg-sunken ring-1 ring-line ring-inset; }
+  .replay-stage .replayer-wrapper { @apply absolute top-0; }
+  .replay-stage iframe { @apply border-0 bg-white; }
+  .replay-message { @apply grid h-60 place-items-center px-6 text-center text-sm text-faint; }
+  .replay-controls { @apply mt-3 flex items-center gap-3; }
+  .replay-track { @apply relative h-2 grow cursor-pointer rounded-full bg-sunken ring-1 ring-line ring-inset; }
+  .replay-progress { @apply pointer-events-none absolute inset-y-0 left-0 rounded-full bg-series; }
+  .replay-marker { @apply absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full ring-2 ring-surface transition hover:scale-125; }
+  .replay-marker-page { @apply bg-ink; }
+  .replay-marker-request { @apply size-2 bg-faint; }
+  .replay-marker-error { @apply z-10 size-3 bg-critical; }
+
+  /* session timeline */
+  .timeline { @apply max-h-[620px] overflow-y-auto py-1; }
+  .tl-item { @apply flex items-start gap-3 border-l-2 border-transparent px-4 py-2 transition-colors; }
+  .tl-item.tl-error { @apply border-critical/60; }
+  .tl-item.is-current { @apply bg-accent/6; }
+  .timeline:has(.is-past) .tl-item:not(.is-past) { @apply opacity-55; }
+  .tl-time { @apply mt-px w-12 shrink-0 cursor-pointer rounded px-1 py-0.5 text-left font-mono text-[11.5px] text-faint tabular-nums transition hover:bg-sunken hover:text-ink disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-faint; }
+  .tl-kind { @apply text-[11px] font-medium tracking-wide text-faint uppercase; }
+  .tl-error .tl-kind { @apply text-critical; }
 }

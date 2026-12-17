@@ -66,7 +66,7 @@ class AlertsTest extends TestCase
         Issue::first()->update(['status' => 'resolved']);
         $this->ingest([Payloads::exception()]);
 
-        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->subjectLine, 'Regresja'));
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->subjectLine, 'Regression'));
     }
 
     public function test_disabled_rules_stay_silent(): void

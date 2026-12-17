@@ -39,6 +39,9 @@ class Recorder
 
     private ?Request $request = null;
 
+    /** Browser session (from the browser SDK's cookie or header) the current request belongs to. */
+    private ?string $sessionId = null;
+
     private bool $requestSeen = false;
 
     private float $requestStart = 0.0;
@@ -87,6 +90,11 @@ class Recorder
         return $this->traceId;
     }
 
+    public function sessionId(): ?string
+    {
+        return $this->sessionId;
+    }
+
     public function isSampled(): bool
     {
         return $this->sampled;
@@ -105,6 +113,7 @@ class Recorder
         $this->cacheHits = 0;
         $this->cacheMisses = 0;
         $this->user = null;
+        $this->sessionId = null;
     }
 
     public function beginRequest(Request $request): void
@@ -116,12 +125,25 @@ class Recorder
         $this->requestSeen = true;
         $this->request = $request;
         $this->active = true;
+        $this->sessionId = self::browserSession($request);
         if ($this->shouldIgnoreRequest($request)) {
             $this->sampled = false; // dashboard, health checks...: keep exceptions only
         }
         $this->requestStart = defined('LARAVEL_START') && ! isset($_SERVER['LARAVEL_OCTANE'])
             ? LARAVEL_START
             : microtime(true);
+    }
+
+    public const SESSION_COOKIE = 'laracheck_sid';
+
+    public const SESSION_HEADER = 'X-Laracheck-Session';
+
+    /** Same-origin fetch/XHR send the header; page loads and form posts carry the cookie. */
+    public static function browserSession(Request $request): ?string
+    {
+        $id = $request->headers->get(self::SESSION_HEADER) ?: $request->cookies->get(self::SESSION_COOKIE);
+
+        return is_string($id) && Str::isUuid($id) ? strtolower($id) : null;
     }
 
     /** Stop recording performance data until the next unit of work starts (exceptions are still kept). */
@@ -152,7 +174,11 @@ class Recorder
             return;
         }
 
-        $this->events[] = $event + ['trace_id' => $this->traceId, 'timestamp' => microtime(true)];
+        $event += ['trace_id' => $this->traceId, 'timestamp' => microtime(true)];
+        if ($this->sessionId !== null && in_array($event['type'], ['request', 'exception'], true)) {
+            $event += ['session_id' => $this->sessionId];
+        }
+        $this->events[] = $event;
 
         if (count($this->events) >= (int) $this->config('max_buffered_events', 1000)) {
             $this->flush();

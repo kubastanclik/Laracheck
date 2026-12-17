@@ -12,13 +12,18 @@ use Illuminate\View\View;
 use Phpguard\Laracheck\Alerts\AlertDispatcher;
 use Phpguard\Laracheck\Models\AlertNotification;
 use Phpguard\Laracheck\Models\AlertRule;
+use Phpguard\Laracheck\Support\Db;
+use Phpguard\Laracheck\Support\I18n;
 
 class AlertRuleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $search = trim((string) $request->query('q'));
+
         return view('laracheck::alerts.index', [
-            'rules' => AlertRule::orderBy('name')->get(),
+            'search' => $search,
+            'rules' => Db::search(AlertRule::query(), ['name', 'type'], $search)->orderBy('name')->get(),
             'history' => AlertNotification::with('rule')->latest('created_at')->limit(30)->get(),
         ]);
     }
@@ -34,12 +39,11 @@ class AlertRuleController extends Controller
     {
         AlertRule::create($this->validated($request));
 
-        return redirect()->route('laracheck.alerts.index')->with('status', 'Reguła alertu utworzona.');
+        return redirect()->route('laracheck.alerts.index')->with('status', I18n::t('Alert rule created.'));
     }
 
     public function edit(AlertRule $alert): View
     {
-
         return view('laracheck::alerts.form', ['rule' => $alert]);
     }
 
@@ -47,21 +51,22 @@ class AlertRuleController extends Controller
     {
         $alert->update($this->validated($request));
 
-        return redirect()->route('laracheck.alerts.index')->with('status', 'Reguła zapisana.');
+        return redirect()->route('laracheck.alerts.index')->with('status', I18n::t('Alert rule saved.'));
     }
 
     public function destroy(AlertRule $alert): RedirectResponse
     {
         $alert->delete();
 
-        return redirect()->route('laracheck.alerts.index')->with('status', 'Reguła usunięta.');
+        return redirect()->route('laracheck.alerts.index')->with('status', I18n::t('Alert rule deleted.'));
     }
 
     public function test(AlertRule $alert, AlertDispatcher $dispatcher): RedirectResponse
     {
-        $dispatcher->send($alert, "Test alertu: {$alert->name}", 'To jest testowe powiadomienie z laracheck. Jeśli je widzisz, kanał działa.', route('laracheck.alerts.index'));
+        $dispatcher->send($alert, I18n::t('Test alert: :name', ['name' => $alert->name]),
+            I18n::t('This is a test notification from laracheck. If you can read it, the channel works.'), route('laracheck.alerts.index'));
 
-        return back()->with('status', 'Wysłano testowe powiadomienie.');
+        return back()->with('status', I18n::t('Test notification sent.'));
     }
 
     private function validated(Request $request): array
@@ -75,7 +80,7 @@ class AlertRuleController extends Controller
             'emails' => ['nullable', 'string', 'max:2000', function (string $attribute, mixed $value, \Closure $fail) {
                 $invalid = array_filter(self::splitEmails($value), fn ($e) => Validator::make(['e' => $e], ['e' => 'email'])->fails());
                 if ($invalid) {
-                    $fail('Nieprawidłowe adresy: '.implode(', ', $invalid));
+                    $fail(I18n::t('Invalid addresses: :list', ['list' => implode(', ', $invalid)]));
                 }
             }],
             'slack_webhook' => 'nullable|url:https|max:500',
@@ -91,7 +96,7 @@ class AlertRuleController extends Controller
         }
 
         if ($channels === []) {
-            throw ValidationException::withMessages(['emails' => 'Podaj co najmniej jeden kanał powiadomień.']);
+            throw ValidationException::withMessages(['emails' => I18n::t('Fill in at least one notification channel.')]);
         }
 
         return [

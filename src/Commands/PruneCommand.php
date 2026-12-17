@@ -30,6 +30,17 @@ class PruneCommand extends Command
             $this->line("{$table}: {$deleted}");
         }
 
+        // Browser sessions with their page views and replay recordings.
+        foreach (['browser_page_views' => 'occurred_at', 'browser_replay_chunks' => 'occurred_at', 'browser_sessions' => 'last_seen_at'] as $table => $column) {
+            $deleted = 0;
+            do {
+                $ids = Db::table($table)->where($column, '<', $cutoff)->limit(5000)->pluck('id');
+                $deleted += $ids->isEmpty() ? 0 : Db::table($table)->whereIn('id', $ids)->delete();
+            } while ($ids->count() === 5000);
+
+            $this->line("{$table}: {$deleted}");
+        }
+
         Db::table('alert_notifications')->where('created_at', '<', now()->subDays(max($days, 30)))->delete();
 
         return self::SUCCESS;

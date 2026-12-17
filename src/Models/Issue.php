@@ -8,6 +8,9 @@ class Issue extends Model
 {
     public const STATUSES = ['unresolved', 'resolved', 'ignored'];
 
+    /** php: server-side exceptions; javascript: errors reported by the browser SDK. */
+    public const PLATFORMS = ['php', 'javascript'];
+
     protected $table = 'laracheck_issues';
 
     protected function casts(): array

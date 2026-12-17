@@ -4,17 +4,36 @@ namespace Phpguard\Laracheck\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Phpguard\Laracheck\Browser\Injector;
 use Phpguard\Laracheck\Recorder;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
-/** Global middleware: marks the start of a request so exceptions get request context. */
+/**
+ * Global middleware: marks the start of a request so exceptions get request context, and on the way
+ * out adds the browser SDK to HTML pages and tells the SDK which trace answered its fetch/XHR.
+ */
 class TrackRequest
 {
-    public function __construct(private Recorder $recorder) {}
+    public function __construct(private Recorder $recorder, private Injector $injector) {}
 
     public function handle(Request $request, Closure $next)
     {
         $this->recorder->beginRequest($request);
 
-        return $next($request);
+        $response = $next($request);
+
+        if ($response instanceof Response) {
+            try {
+                if ($this->recorder->sessionId() !== null && ! $this->recorder->shouldIgnoreRequest($request)) {
+                    $response->headers->set('X-Laracheck-Trace', $this->recorder->traceId());
+                }
+                $this->injector->inject($request, $response);
+            } catch (Throwable) {
+                // never let monitoring break the application
+            }
+        }
+
+        return $response;
     }
 }

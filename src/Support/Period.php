@@ -11,11 +11,11 @@ use Illuminate\Http\Request;
 class Period
 {
     public const OPTIONS = [
-        '1h' => ['label' => '1 godz.', 'minutes' => 60, 'bucket' => 60],
-        '24h' => ['label' => '24 godz.', 'minutes' => 1440, 'bucket' => 3600],
-        '7d' => ['label' => '7 dni', 'minutes' => 10080, 'bucket' => 21600],
-        '14d' => ['label' => '14 dni', 'minutes' => 20160, 'bucket' => 43200],
-        '30d' => ['label' => '30 dni', 'minutes' => 43200, 'bucket' => 86400],
+        '1h' => ['label' => '1h', 'minutes' => 60, 'bucket' => 60],
+        '24h' => ['label' => '24h', 'minutes' => 1440, 'bucket' => 3600],
+        '7d' => ['label' => '7d', 'minutes' => 10080, 'bucket' => 21600],
+        '14d' => ['label' => '14d', 'minutes' => 20160, 'bucket' => 43200],
+        '30d' => ['label' => '30d', 'minutes' => 43200, 'bucket' => 86400],
     ];
 
     public function __construct(public string $key, public CarbonImmutable $since, public int $bucketSeconds) {}

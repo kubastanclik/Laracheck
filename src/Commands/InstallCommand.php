@@ -13,7 +13,7 @@ class InstallCommand extends Command
 
     public function handle(): int
     {
-        $this->components->info('Tworzę tabele laracheck…');
+        $this->components->info('Creating the laracheck tables…');
         $this->call('migrate', [
             '--path' => Db::migrationsPath(),
             '--realpath' => true,
@@ -22,13 +22,14 @@ class InstallCommand extends Command
         ]);
 
         $this->newLine();
-        $this->components->info('Gotowe. Panel: '.route('laracheck.overview'));
-        $this->line('  Lokalnie (APP_ENV=local) panel jest otwarty. Na produkcji wpuść siebie jedną z metod:');
-        $this->line('  • w .env:  LARACHECK_ALLOWED_EMAILS=ty@firma.pl,kolega@firma.pl');
-        $this->line("  • albo w AppServiceProvider::boot():  Gate::define('viewLaracheck', fn (\$user) => \$user->is_admin);");
+        $this->components->info('Done. Dashboard: '.route('laracheck.overview'));
+        $this->line('  Locally (APP_ENV=local) the dashboard is open. In production let yourself in with one of:');
+        $this->line('  • in .env:  LARACHECK_ALLOWED_EMAILS=you@company.com,teammate@company.com');
+        $this->line("  • or in AppServiceProvider::boot():  Gate::define('viewLaracheck', fn (\$user) => \$user->is_admin);");
         $this->newLine();
-        $this->line('  Alerty progowe i czyszczenie starych danych działają przez scheduler Laravela (cron: php artisan schedule:run).');
-        $this->line('  Sprawdź działanie:  php artisan laracheck:test');
+        $this->line('  Threshold alerts and pruning of old data run in the Laravel scheduler (cron: php artisan schedule:run).');
+        $this->line('  Frontend errors and session replays: the browser SDK is added to your HTML pages automatically.');
+        $this->line('  Check that it works:  php artisan laracheck:test');
 
         return self::SUCCESS;
     }

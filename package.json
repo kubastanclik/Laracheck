@@ -1,14 +1,19 @@
 {
   "private": true,
-  "description": "Builds the dashboard CSS shipped in resources/dist. Apps that install laracheck do not need Node.",
+  "description": "Builds the dashboard CSS/JS and the browser SDK shipped in resources/dist. Apps that install laracheck do not need Node.",
   "scripts": {
-    "build": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --minify && node resources/css/copy-fonts.mjs",
+    "build": "npm run build:css && npm run build:js",
+    "build:css": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --minify && node resources/css/copy-fonts.mjs",
+    "build:js": "esbuild resources/js/browser.js resources/js/recorder.js resources/js/replay.js resources/js/laracheck.js --bundle --minify --format=iife --target=es2018 --legal-comments=none --outdir=resources/dist",
     "watch": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --watch"
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.2.0",
     "@fontsource-variable/geist-mono": "^5.2.0",
+    "@rrweb/record": "^2.4.0",
+    "@rrweb/replay": "^2.4.0",
     "@tailwindcss/cli": "^4.1.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.1.0"
   }
 }

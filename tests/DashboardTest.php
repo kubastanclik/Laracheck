@@ -33,7 +33,7 @@ class DashboardTest extends TestCase
     {
         $this->app['env'] = 'local';
 
-        $this->get('/laracheck')->assertOk()->assertSee('Przegląd');
+        $this->get('/laracheck')->assertOk()->assertSee('Overview');
     }
 
     public function test_users_listed_in_allowed_emails_get_in(): void
@@ -67,7 +67,7 @@ class DashboardTest extends TestCase
     {
         $this->dropLaracheckTables();
 
-        $this->actingAs($this->admin())->get('/laracheck')->assertOk()->assertSee('Utwórz tabele');
+        $this->actingAs($this->admin())->get('/laracheck')->assertOk()->assertSee('Create tables');
 
         $this->actingAs($this->admin())->post('/laracheck/install')->assertRedirect('/laracheck');
         $this->assertTrue(Schema::hasTable('laracheck_issues'));
@@ -84,7 +84,7 @@ class DashboardTest extends TestCase
         $this->actingAs($this->admin())->get('/laracheck')
             ->assertOk()
             ->assertSee('RuntimeException')
-            ->assertSeeInOrder(['Requesty', '2']);
+            ->assertSeeInOrder(['Requests', '2']);
     }
 
     public function test_issue_list_filters_by_status(): void
@@ -108,7 +108,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Order 123 could not be processed')
             ->assertSee('App\\Services\\OrderService')
-            ->assertSee('throw new RuntimeException();')
+            ->assertSee('<span class="tok-kw">throw</span> <span class="tok-kw">new</span> <span class="tok-cls">RuntimeException</span>();', false)
             ->assertSee('https://shop.test/orders')
             ->assertSee('jane@example.com');
     }
@@ -122,7 +122,7 @@ class DashboardTest extends TestCase
 
         $this->actingAs($this->admin())->get('/laracheck/issues/'.Issue::first()->id)
             ->assertOk()
-            ->assertSee('3 ramek frameworka i bibliotek');
+            ->assertSee('3 framework or vendor frames');
     }
 
     public function test_issue_status_can_be_changed_and_issue_deleted(): void
@@ -165,7 +165,7 @@ class DashboardTest extends TestCase
 
         $this->actingAs($this->admin())->get('/laracheck/requests/'.RequestEvent::first()->id)
             ->assertOk()
-            ->assertSee('select * from &quot;orders&quot;', false)
+            ->assertSee('&quot;orders&quot;', false)
             ->assertSee('api.stripe.com')
             ->assertSee('RuntimeException');
     }
@@ -179,7 +179,7 @@ class DashboardTest extends TestCase
         $this->actingAs($this->admin())->get('/laracheck/queries')
             ->assertOk()
             ->assertSee('N+1')
-            ->assertSee('select * from &quot;comments&quot;', false);
+            ->assertSee('&quot;comments&quot;', false);
     }
 
     public function test_jobs_scheduled_outgoing_and_mail_pages_render_their_data(): void

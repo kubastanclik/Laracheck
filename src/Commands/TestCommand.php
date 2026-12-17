@@ -17,28 +17,28 @@ class TestCommand extends Command
     public function handle(Recorder $recorder): int
     {
         if (! $recorder->enabled()) {
-            $this->error('laracheck jest wyłączony (LARACHECK_ENABLED=false).');
+            $this->error('laracheck is disabled (LARACHECK_ENABLED=false).');
 
             return self::FAILURE;
         }
 
         if (! Db::installed()) {
-            $this->error('Brak tabel laracheck. Uruchom: php artisan laracheck:install');
+            $this->error('The laracheck tables are missing. Run: php artisan laracheck:install');
 
             return self::FAILURE;
         }
 
         DatabaseStorage::$lastError = null;
-        $recorder->captureException(new RuntimeException('Testowy wyjątek z php artisan laracheck:test'), ['command' => 'laracheck:test']);
+        $recorder->captureException(new RuntimeException('Test exception from php artisan laracheck:test'), ['command' => 'laracheck:test']);
         $recorder->flush();
 
         if (DatabaseStorage::$lastError) {
-            $this->error('Nie udało się zapisać: '.DatabaseStorage::$lastError->getMessage());
+            $this->error('Could not store it: '.DatabaseStorage::$lastError->getMessage());
 
             return self::FAILURE;
         }
 
-        $this->info('Zapisano testowy wyjątek. Zobacz: '.route('laracheck.issues.index'));
+        $this->info('Test exception stored. See: '.route('laracheck.issues.index'));
 
         return self::SUCCESS;
     }

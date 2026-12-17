@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Phpguard\Laracheck\Models\Issue;
 use Phpguard\Laracheck\Support\Db;
+use Phpguard\Laracheck\Support\I18n;
 use Phpguard\Laracheck\Support\Period;
 use Phpguard\Laracheck\Support\Stats;
 
@@ -18,18 +19,14 @@ class IssueController extends Controller
     {
         $status = in_array($request->query('status'), Issue::STATUSES, true) ? $request->query('status') : 'unresolved';
         $search = trim((string) $request->query('q'));
+        $platform = in_array($request->query('platform'), Issue::PLATFORMS, true) ? $request->query('platform') : null;
+        $filtered = fn () => Db::search(Issue::query(), ['exception_class', 'message', 'file'], $search)
+            ->when($platform, fn ($q) => $q->where('platform', $platform));
 
-        $issues = Issue::query()
-            ->where('status', $status)
-            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
-                ->where('exception_class', 'like', "%{$search}%")
-                ->orWhere('message', 'like', "%{$search}%")))
-            ->orderByDesc('last_seen_at')
-            ->paginate(30)->withQueryString();
+        $issues = $filtered()->where('status', $status)->orderByDesc('last_seen_at')->paginate(30)->withQueryString();
+        $counts = $filtered()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
 
-        $counts = Issue::query()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
-
-        return view('laracheck::issues.index', compact('issues', 'status', 'counts', 'search'));
+        return view('laracheck::issues.index', compact('issues', 'status', 'counts', 'search', 'platform'));
     }
 
     public function show(Request $request, Issue $issue): View
@@ -45,9 +42,10 @@ class IssueController extends Controller
             'period' => $period,
             'event' => $event,
             'recentEvents' => $issue->events()->orderByDesc('occurred_at')->limit(20)
-                ->get(['id', 'occurred_at', 'environment', 'release', 'server', 'user_identifier', 'trace_id']),
+                ->get(['id', 'occurred_at', 'environment', 'release', 'server', 'user_identifier', 'trace_id', 'session_id']),
             'usersAffected' => $issue->events()->whereNotNull('user_identifier')->distinct()->count('user_identifier'),
             'series' => Stats::series(Db::table('issue_events')->where('issue_id', $issue->id)->where('occurred_at', '>=', $period->since), $period),
+            'session' => $event?->session_id ? Db::table('browser_sessions')->where('id', $event->session_id)->first() : null,
             'hasTrace' => $event?->trace_id && (Db::table('request_events')->where('trace_id', $event->trace_id)->exists()
                 || Db::table('job_events')->where('trace_id', $event->trace_id)->exists()),
         ]);
@@ -63,7 +61,7 @@ class IssueController extends Controller
             'is_regression' => $status === 'unresolved' ? $issue->is_regression : false,
         ]);
 
-        return back()->with('status', 'Status zmieniony.');
+        return back()->with('status', I18n::t('Status changed.'));
     }
 
     public function destroy(Issue $issue): RedirectResponse
@@ -71,6 +69,6 @@ class IssueController extends Controller
         $issue->events()->delete(); // also where the database does not enforce foreign keys
         $issue->delete();
 
-        return redirect()->route('laracheck.issues.index')->with('status', 'Błąd usunięty.');
+        return redirect()->route('laracheck.issues.index')->with('status', I18n::t('Issue deleted.'));
     }
 }

@@ -4,6 +4,7 @@ namespace Phpguard\Laracheck\Alerts;
 
 use Phpguard\Laracheck\Models\AlertRule;
 use Phpguard\Laracheck\Support\Db;
+use Phpguard\Laracheck\Support\I18n;
 use Phpguard\Laracheck\Support\Stats;
 
 /**
@@ -55,15 +56,16 @@ class ThresholdEvaluator
     private function describe(AlertRule $rule, float $value): array
     {
         $app = config('app.name');
-        $window = "ostatnie {$rule->window_minutes} min";
+        $window = I18n::t('last :minutes min', ['minutes' => $rule->window_minutes]);
         $v = rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.');
         $t = rtrim(rtrim(number_format($rule->threshold, 1, '.', ''), '0'), '.');
+        $r = ['app' => $app, 'value' => $v, 'threshold' => $t, 'window' => $window];
 
         return match ($rule->type) {
-            'error_count' => ["{$app}: {$v} wyjątków ({$window})", "Liczba wyjątków: {$v} (próg {$t}).", 'laracheck.issues.index'],
-            'slow_requests' => ["{$app}: wolne odpowiedzi, p95 = {$v} ms", "p95 czasu odpowiedzi: {$v} ms (próg {$t} ms), {$window}.", 'laracheck.requests.index'],
-            'failed_jobs' => ["{$app}: {$v} nieudanych jobów", "Nieudane joby: {$v} (próg {$t}), {$window}.", 'laracheck.jobs'],
-            'failed_scheduled_tasks' => ["{$app}: {$v} nieudanych zadań crona", "Nieudane zadania schedulera: {$v} (próg {$t}), {$window}.", 'laracheck.scheduled'],
+            'error_count' => [I18n::t(':app: :value exceptions (:window)', $r), I18n::t('Exceptions: :value (threshold :threshold).', $r), 'laracheck.issues.index'],
+            'slow_requests' => [I18n::t(':app: slow responses, p95 = :value ms', $r), I18n::t('p95 response time: :value ms (threshold :threshold ms), :window.', $r), 'laracheck.requests.index'],
+            'failed_jobs' => [I18n::t(':app: :value failed jobs', $r), I18n::t('Failed jobs: :value (threshold :threshold), :window.', $r), 'laracheck.jobs'],
+            'failed_scheduled_tasks' => [I18n::t(':app: :value failed scheduled tasks', $r), I18n::t('Failed scheduled tasks: :value (threshold :threshold), :window.', $r), 'laracheck.scheduled'],
         };
     }
 }

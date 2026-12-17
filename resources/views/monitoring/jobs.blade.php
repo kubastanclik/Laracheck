@@ -1,16 +1,18 @@
 @use('Phpguard\Laracheck\Support\Fmt')
-<x-laracheck::layouts.app :period="$period" title="Kolejki i joby" :crumbs="config('app.name')">
+@use('Phpguard\Laracheck\Support\I18n')
+<x-laracheck::layouts.app :period="$period" :title="I18n::t('Queues & jobs')" :crumbs="config('app.name')">
+    <x-slot:actions><x-laracheck::search :value="$search" :placeholder="I18n::t('Filter by job, queue or error…')" /></x-slot:actions>
     <div class="grid gap-5 lg:grid-cols-2">
-        <x-laracheck::panel title="Przetworzone joby" body><x-laracheck::chart :series="$series" label="Liczba jobów" /></x-laracheck::panel>
-        <x-laracheck::panel title="Nieudane joby" body><x-laracheck::chart :series="$failedSeries" tone="critical" label="Liczba nieudanych jobów" /></x-laracheck::panel>
+        <x-laracheck::panel :title="I18n::t('Processed jobs')" body><x-laracheck::chart :series="$series" :label="I18n::t('Number of jobs')" /></x-laracheck::panel>
+        <x-laracheck::panel :title="I18n::t('Failed jobs')" body><x-laracheck::chart :series="$failedSeries" tone="critical" :label="I18n::t('Number of failed jobs')" /></x-laracheck::panel>
     </div>
-    <x-laracheck::panel title="Joby">
+    <x-laracheck::panel :title="I18n::t('Jobs')">
         @if ($jobs->isEmpty())
-            <x-laracheck::empty title="Brak jobów w tym okresie" hint="Joby pojawią się, gdy worker (php artisan queue:work) zacznie je przetwarzać." />
+            <x-laracheck::empty :title="$search ? I18n::t('Nothing matches “:term”.', ['term' => $search]) : I18n::t('No jobs in this period')" :hint="$search ? null : I18n::t('Jobs show up once a worker (php artisan queue:work) processes them.')" />
         @else
             <div class="overflow-x-auto">
                 <table class="data">
-                    <thead><tr><th>Job</th><th class="num">Łącznie</th><th class="num">OK</th><th class="num">Ponowione</th><th class="num">Nieudane</th><th class="num">Średnio</th><th class="num">p95</th></tr></thead>
+                    <thead><tr><th>Job</th><th class="num">{{ I18n::t('Total') }}</th><th class="num">OK</th><th class="num">{{ I18n::t('Retried') }}</th><th class="num">{{ I18n::t('Failed') }}</th><th class="num">{{ I18n::t('Average') }}</th><th class="num">p95</th></tr></thead>
                     <tbody>
                     @foreach ($jobs as $j)
                         <tr>
@@ -28,13 +30,13 @@
             </div>
         @endif
     </x-laracheck::panel>
-    <x-laracheck::panel title="Ostatnie niepowodzenia">
+    <x-laracheck::panel :title="I18n::t('Recent failures')">
         @if ($failures->isEmpty())
-            <x-laracheck::empty title="Brak nieudanych jobów" />
+            <x-laracheck::empty :title="I18n::t('No failed jobs')" />
         @else
             <div class="overflow-x-auto">
                 <table class="data">
-                    <thead><tr><th>Czas</th><th>Job</th><th>Kolejka</th><th class="num">Próba</th><th>Błąd</th></tr></thead>
+                    <thead><tr><th>{{ I18n::t('Time') }}</th><th>Job</th><th>{{ I18n::t('Queue') }}</th><th class="num">{{ I18n::t('Attempt') }}</th><th>{{ I18n::t('Error') }}</th></tr></thead>
                     <tbody>
                     @foreach ($failures as $f)
                         <tr>

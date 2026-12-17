@@ -1,57 +1,32 @@
 @use('Phpguard\Laracheck\Support\Fmt')
-@php $sortLink = fn ($key, $label) => '<a href="'.e(Fmt::url(['sort' => $key])).'"'.($sort === $key ? ' class="!text-ink"' : '').'>'.$label.($sort === $key ? ' ↓' : '').'</a>'; @endphp
-<x-laracheck::layouts.app :period="$period" title="Zapytania SQL" :crumbs="config('app.name')">
-    <x-laracheck::panel title="Podejrzenia N+1" :sub="'to samo zapytanie ≥ '.config('laracheck.n_plus_one_threshold').'× w jednym requeście lub jobie'">
-        @if ($nPlusOne->isEmpty())
-            <x-laracheck::empty title="Nie wykryto problemów N+1" hint="Żadne zapytanie nie powtarzało się podejrzanie często w pojedynczym requeście." />
-        @else
-            <table class="data">
-                <thead><tr><th>Zapytanie</th><th class="num">Requestów</th><th class="num">Maks. powtórzeń</th><th></th></tr></thead>
-                <tbody>
-                @foreach ($nPlusOne as $n)
-                    <tr>
-                        <td class="w-full">
-                            <a href="{{ route('laracheck.queries.show', [$n->sql_hash, 'period' => $period->key]) }}" class="sql no-underline">{{ Str::limit($sql[$n->sql_hash]->statement ?? '', 300) }}</a>
-                            <div class="mt-0.5 flex items-center gap-2 text-xs text-faint"><span class="chip chip-warning">N+1</span>{{ $sql[$n->sql_hash]->location ?? '' }}</div>
-                        </td>
-                        <td class="num">{{ Fmt::num($n->traces) }}</td>
-                        <td class="num font-medium text-warning">{{ Fmt::num($n->max_repeats) }}×</td>
-                        <td class="whitespace-nowrap"><a href="{{ route('laracheck.traces.show', [$n->example_trace]) }}" class="text-xs text-faint no-underline hover:text-ink">Przykład →</a></td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        @endif
-    </x-laracheck::panel>
+@use('Phpguard\Laracheck\Support\I18n')
+@php
+    $meta = [
+        'n-plus-one' => [I18n::t('N+1 suspects'), I18n::t('the same query ≥ :count× in one request or job', ['count' => config('laracheck.n_plus_one_threshold')]),
+            I18n::t('No N+1 problems found'), I18n::t('No query repeated suspiciously often within a single request.')],
+        'slow' => [I18n::t('Slow queries'), I18n::t('single runs ≥ :ms', ['ms' => Fmt::ms(config('laracheck.slow_query_ms', 100))]),
+            I18n::t('No slow queries'), I18n::t('Every query finished under :ms.', ['ms' => Fmt::ms(config('laracheck.slow_query_ms', 100))])],
+        'all' => [I18n::t('All queries'), I18n::t('grouped by statement, without parameter values'), I18n::t('No queries in this period'), null],
+    ];
+@endphp
+<x-laracheck::layouts.app :period="$period" :title="I18n::t('SQL queries')" :crumbs="config('app.name')">
+    <x-slot:actions><x-laracheck::search :value="$search" :placeholder="I18n::t('Filter by SQL…')" /></x-slot:actions>
 
-    <x-laracheck::panel title="Wszystkie zapytania" sub="pogrupowane po treści, bez wartości parametrów">
-        @if ($queries->isEmpty())
-            <x-laracheck::empty title="Brak zapytań w tym okresie" />
-        @else
-            <div class="overflow-x-auto">
-                <table class="data">
-                    <thead><tr>
-                        <th>Zapytanie</th>
-                        <th class="num">{!! $sortLink('total', 'Liczba') !!}</th>
-                        <th class="num">{!! $sortLink('total_ms', 'Łączny czas') !!}</th>
-                        <th class="num">Średnio</th>
-                        <th class="num">{!! $sortLink('p95', 'p95') !!}</th>
-                        <th class="num">{!! $sortLink('max_ms', 'Maks.') !!}</th>
-                    </tr></thead>
-                    <tbody>
-                    @foreach ($queries as $q)
-                        <tr>
-                            <td class="w-full min-w-80"><a href="{{ route('laracheck.queries.show', [$q->sql_hash, 'period' => $period->key]) }}" class="sql no-underline">{{ Str::limit($q->statement, 300) }}</a><div class="mt-0.5 text-xs text-faint">{{ $q->connection_name }}</div></td>
-                            <td class="num">{{ Fmt::num($q->total) }}</td>
-                            <td class="num font-medium">{{ Fmt::ms($q->total_ms) }}</td>
-                            <td class="num">{{ Fmt::ms($q->avg_ms) }}</td>
-                            <td class="num">{{ Fmt::ms($q->p95) }}</td>
-                            <td class="num text-faint">{{ Fmt::ms($q->max_ms) }}</td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </x-laracheck::panel>
+    @foreach ($sections as $kind => $section)
+        @php [$title, $sub, $emptyTitle, $emptyHint] = $meta[$kind]; @endphp
+        <x-laracheck::panel :title="$title" :sub="$sub">
+            <x-slot:aside>
+                @if ($section['total'] > 0)
+                    <a href="{{ route('laracheck.queries.list', ['kind' => $kind, 'period' => $period->key, 'q' => $search ?: null]) }}" class="text-faint no-underline hover:text-ink">
+                        {{ $section['total'] > $preview ? I18n::t('View all :count', ['count' => Fmt::num($section['total'])]) : I18n::t('Open list') }} →
+                    </a>
+                @endif
+            </x-slot:aside>
+            @if ($section['rows']->isEmpty())
+                <x-laracheck::empty :title="$search ? I18n::t('Nothing matches “:term”.', ['term' => $search]) : $emptyTitle" :hint="$search ? null : $emptyHint" />
+            @else
+                @include('laracheck::queries._table', ['kind' => $kind, 'rows' => $section['rows']])
+            @endif
+        </x-laracheck::panel>
+    @endforeach
 </x-laracheck::layouts.app>

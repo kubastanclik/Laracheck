@@ -35,6 +35,9 @@ class OverviewController extends Controller
                 'exceptions' => $scope('issue_events')->count(),
                 'failed_jobs' => $scope('job_events')->where('status', 'failed')->count(),
                 'failed_tasks' => $scope('scheduled_task_events')->where('status', 'failed')->count(),
+                'sessions' => Db::table('browser_sessions')->where('last_seen_at', '>=', $period->since)->count(),
+                'frontend_errors' => Db::table('issue_events')->whereNotNull('session_id')->where('occurred_at', '>=', $period->since)
+                    ->whereIn('issue_id', Issue::where('platform', 'javascript')->select('id'))->count(),
             ],
             'requestSeries' => Stats::series($scope('request_events'), $period),
             'exceptionSeries' => Stats::series($scope('issue_events'), $period),

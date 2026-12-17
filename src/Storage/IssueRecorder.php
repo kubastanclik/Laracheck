@@ -45,6 +45,7 @@ class IssueRecorder
                     'file' => DatabaseStorage::str($exception['file'] ?? null, 255),
                     'line' => isset($exception['line']) ? (int) $exception['line'] : null,
                     'level' => DatabaseStorage::str($event['level'] ?? 'error', 16),
+                    'platform' => ($event['platform'] ?? 'php') === 'javascript' ? 'javascript' : 'php',
                     'first_seen_at' => $occurredAt,
                 ]);
             } elseif ($issue->status === 'resolved') {
@@ -65,6 +66,7 @@ class IssueRecorder
             $issueEvent = IssueEvent::create([
                 'issue_id' => $issue->id,
                 'trace_id' => DatabaseStorage::traceId($event),
+                'session_id' => DatabaseStorage::uuid($event['session_id'] ?? null),
                 'environment' => $meta['environment'],
                 'release' => $meta['release'],
                 'server' => $meta['server'],

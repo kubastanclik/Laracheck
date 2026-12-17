@@ -9,10 +9,17 @@ use Phpguard\Laracheck\Http\Controllers\MonitoringController;
 use Phpguard\Laracheck\Http\Controllers\OverviewController;
 use Phpguard\Laracheck\Http\Controllers\QueryController;
 use Phpguard\Laracheck\Http\Controllers\RequestController;
+use Phpguard\Laracheck\Http\Controllers\SearchController;
+use Phpguard\Laracheck\Http\Controllers\SessionController;
+use Phpguard\Laracheck\Http\Controllers\SettingsController;
 
 Route::get('/assets/{file}', AssetController::class)->name('asset');
 Route::get('/', OverviewController::class)->name('overview');
 Route::post('/install', InstallController::class)->name('install');
+Route::get('/search', SearchController::class)->name('search');
+
+Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
+Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
 Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
 Route::get('/issues/{issue}', [IssueController::class, 'show'])->name('issues.show');
@@ -25,7 +32,12 @@ Route::get('/requests/{requestEvent}', [RequestController::class, 'show'])->name
 Route::get('/traces/{traceId}', [RequestController::class, 'trace'])->name('traces.show');
 
 Route::get('/queries', [QueryController::class, 'index'])->name('queries.index');
-Route::get('/queries/{hash}', [QueryController::class, 'show'])->name('queries.show');
+Route::get('/queries/{kind}', [QueryController::class, 'list'])->name('queries.list')->whereIn('kind', QueryController::KINDS);
+Route::get('/queries/{hash}', [QueryController::class, 'show'])->name('queries.show')->where('hash', '[0-9a-f]{40}');
+
+Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
+Route::get('/sessions/{id}', [SessionController::class, 'show'])->name('sessions.show');
+Route::get('/sessions/{id}/replay', [SessionController::class, 'replay'])->name('sessions.replay');
 
 Route::get('/jobs', [MonitoringController::class, 'jobs'])->name('jobs');
 Route::get('/scheduled', [MonitoringController::class, 'scheduled'])->name('scheduled');
