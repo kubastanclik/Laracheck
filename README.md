@@ -153,6 +153,8 @@ $store = Laracheck::fake();
 
 ## Development
 
+**Quick live preview:** `scripts/demo.sh` sets up a fresh Laravel app next to the repository (`../laracheck-demo`) with laracheck linked to this folder. It adds example routes (errors, N+1, a slow endpoint, HTTP, mail, jobs, cron) and a `/demo/shop` page with JavaScript errors to click (every session is recorded), generates traffic and opens the dashboard. Running it again only adds more traffic. Another folder or port: `scripts/demo.sh ~/demo 8010`.
+
 The dashboard is Blade views with Tailwind CSS v4, compiled to `resources/dist/laracheck.css` (together with the Geist fonts). The scripts (`resources/js`: the browser SDK, the rrweb recorder and player, the dashboard script) are bundled by esbuild into `resources/dist`. The built files are committed, so apps installing the package don't need Node. After changing views, `resources/css` or `resources/js`:
 
 ```bash
