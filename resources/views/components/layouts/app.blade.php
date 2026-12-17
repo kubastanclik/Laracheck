@@ -11,7 +11,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ isset($title) ? $title.' · ' : '' }}laracheck · {{ config('app.name') }}</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317171c'/%3E%3Cpath d='M9 17l4.5 4.5L23 11' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="{{ AssetController::url('favicon.svg') }}">
+    <meta name="theme-color" content="#F0381E">
     <link rel="preload" href="{{ route('laracheck.asset', 'geist-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ AssetController::url('laracheck.css') }}">
     <script src="{{ AssetController::url('laracheck.js') }}" defer></script>
@@ -21,11 +22,8 @@
 <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn">{{ I18n::t('Skip to content') }}</a>
 <div class="min-h-dvh lg:grid lg:grid-cols-[236px_1fr]">
     <aside class="flex flex-col gap-5 border-b border-line bg-canvas px-4 py-5 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r lg:border-b-0">
-        <a href="{{ route('laracheck.overview') }}" class="flex items-center gap-2.5 px-2 no-underline hover:text-ink">
-            <span class="grid size-7 place-items-center rounded-lg bg-ink text-surface shadow-sm">
-                <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-            </span>
-            <span class="text-[15px] font-semibold tracking-tight">laracheck</span>
+        <a href="{{ route('laracheck.overview') }}" class="-ml-1 flex items-center text-ink no-underline hover:text-ink" aria-label="laracheck · {{ I18n::t('Overview') }}">
+            <x-laracheck::logo class="h-8 w-auto" />
         </a>
 
         @if (empty($bare))
@@ -81,6 +79,8 @@
                     @isset($period)<x-laracheck::period :period="$period" />@endisset
                 </div>
             </header>
+
+            @if (empty($bare))<x-laracheck::update-banner />@endif
 
             @if (session('status'))
                 <div class="mb-5 flex items-center gap-2 rounded-lg border border-good/25 bg-good/8 px-4 py-2.5 text-[13px] text-good" role="status">

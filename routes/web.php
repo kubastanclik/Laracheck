@@ -5,13 +5,16 @@ use Phpguard\Laracheck\Http\Controllers\AlertRuleController;
 use Phpguard\Laracheck\Http\Controllers\AssetController;
 use Phpguard\Laracheck\Http\Controllers\InstallController;
 use Phpguard\Laracheck\Http\Controllers\IssueController;
+use Phpguard\Laracheck\Http\Controllers\LogController;
 use Phpguard\Laracheck\Http\Controllers\MonitoringController;
 use Phpguard\Laracheck\Http\Controllers\OverviewController;
 use Phpguard\Laracheck\Http\Controllers\QueryController;
+use Phpguard\Laracheck\Http\Controllers\ReleaseController;
 use Phpguard\Laracheck\Http\Controllers\RequestController;
 use Phpguard\Laracheck\Http\Controllers\SearchController;
 use Phpguard\Laracheck\Http\Controllers\SessionController;
 use Phpguard\Laracheck\Http\Controllers\SettingsController;
+use Phpguard\Laracheck\Http\Controllers\WebVitalsController;
 
 Route::get('/assets/{file}', AssetController::class)->name('asset');
 Route::get('/', OverviewController::class)->name('overview');
@@ -20,11 +23,17 @@ Route::get('/search', SearchController::class)->name('search');
 
 Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
 Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
+Route::post('/updates/check', [SettingsController::class, 'checkUpdates'])->name('updates.check');
+Route::get('/updates/status', [SettingsController::class, 'updateStatus'])->name('updates.status');
+Route::post('/digest/send', [SettingsController::class, 'sendDigest'])->name('digest.send');
 
 Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
 Route::get('/issues/{issue}', [IssueController::class, 'show'])->name('issues.show');
 Route::patch('/issues/{issue}', [IssueController::class, 'update'])->name('issues.update');
 Route::delete('/issues/{issue}', [IssueController::class, 'destroy'])->name('issues.destroy');
+Route::post('/issues/{issue}/assign', [IssueController::class, 'assign'])->name('issues.assign');
+Route::post('/issues/{issue}/comments', [IssueController::class, 'comment'])->name('issues.comment');
+Route::post('/issues/{issue}/link', [IssueController::class, 'link'])->name('issues.link');
 
 Route::get('/requests', [RequestController::class, 'index'])->name('requests.index');
 Route::get('/requests/route', [RequestController::class, 'route'])->name('requests.route');
@@ -34,6 +43,12 @@ Route::get('/traces/{traceId}', [RequestController::class, 'trace'])->name('trac
 Route::get('/queries', [QueryController::class, 'index'])->name('queries.index');
 Route::get('/queries/{kind}', [QueryController::class, 'list'])->name('queries.list')->whereIn('kind', QueryController::KINDS);
 Route::get('/queries/{hash}', [QueryController::class, 'show'])->name('queries.show')->where('hash', '[0-9a-f]{40}');
+
+Route::get('/releases', [ReleaseController::class, 'index'])->name('releases.index');
+Route::get('/releases/{id}', [ReleaseController::class, 'show'])->name('releases.show')->whereNumber('id');
+
+Route::get('/vitals', [WebVitalsController::class, 'index'])->name('vitals');
+Route::get('/logs', [LogController::class, 'index'])->name('logs');
 
 Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
 Route::get('/sessions/{id}', [SessionController::class, 'show'])->name('sessions.show');

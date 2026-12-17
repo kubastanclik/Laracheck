@@ -49,6 +49,23 @@ class Db
         });
     }
 
+    /**
+     * Queries whose (normalized) statement reads or writes $table: "orders", `orders`, [orders] or a bare
+     * orders between spaces, commas or brackets. Not orders_archive, not payment_orders.
+     */
+    public static function touchesTable(Builder $query, string $table, string $column = 'statement'): Builder
+    {
+        $t = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($table));
+        $patterns = ["%\"{$t}\"%", "%`{$t}`%", "%[{$t}]%", "% {$t} %", "% {$t}", "% {$t},%", "% {$t})%", "%({$t} %", "%.{$t} %"];
+
+        return $query->where(function ($query) use ($patterns, $column) {
+            $wrapped = $query->getGrammar()->wrap($column);
+            foreach ($patterns as $pattern) {
+                $query->orWhereRaw("lower({$wrapped}) like ? escape '!'", [$pattern]);
+            }
+        });
+    }
+
     public static function name(string $table): string
     {
         return self::PREFIX.$table;
@@ -57,13 +74,40 @@ class Db
     public static function installed(): bool
     {
         try {
-            $schema = self::connection()->getSchemaBuilder();
-
-            // the newest migration's table: after a package update the dashboard offers to run it
-            return $schema->hasTable(self::name('issues')) && $schema->hasTable(self::name('browser_sessions'));
+            // after a package update with new migrations the dashboard offers to run them
+            return self::connection()->getSchemaBuilder()->hasTable(self::name('issues')) && self::pendingMigrations() === [];
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    /**
+     * laracheck migrations not run yet. They may be recorded in the migrations table of the app's default
+     * connection (php artisan migrate) or of the laracheck connection (laracheck:install).
+     *
+     * @return list<string>
+     */
+    public static function pendingMigrations(): array
+    {
+        $files = array_map(fn ($file) => basename($file, '.php'), glob(self::migrationsPath().'/*.php') ?: []);
+        sort($files);
+
+        $table = config('database.migrations');
+        $table = is_array($table) ? ($table['table'] ?? 'migrations') : ($table ?: 'migrations');
+
+        $ran = [];
+        foreach (array_unique([config('database.default'), self::connectionName() ?? config('database.default')]) as $name) {
+            try {
+                $connection = BaseDb::connection($name);
+                if ($connection->getSchemaBuilder()->hasTable($table)) {
+                    $ran = [...$ran, ...$connection->table($table)->where('migration', 'like', '%laracheck%')->pluck('migration')->all()];
+                }
+            } catch (\Throwable) {
+                // no such database yet
+            }
+        }
+
+        return array_values(array_diff($files, $ran));
     }
 
     public static function migrationsPath(): string

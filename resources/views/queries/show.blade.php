@@ -10,7 +10,7 @@
                 <thead><tr><th>{{ I18n::t('File') }}</th><th class="num">{{ I18n::t('Executions') }}</th><th class="num">{{ I18n::t('Average') }}</th></tr></thead>
                 <tbody>
                 @foreach ($locations as $l)
-                    <tr><td class="mono w-full">{{ $l->location ?? I18n::t('(unknown)') }}</td><td class="num">{{ Fmt::num($l->total) }}</td><td class="num">{{ Fmt::ms($l->avg_ms) }}</td></tr>
+                    <tr><td class="mono w-full">@if ($l->location)<x-laracheck::location :value="$l->location" />@else{{ I18n::t('(unknown)') }}@endif</td><td class="num">{{ Fmt::num($l->total) }}</td><td class="num">{{ Fmt::ms($l->avg_ms) }}</td></tr>
                 @endforeach
                 </tbody>
             </table>

@@ -9,11 +9,18 @@
                 <a href="{{ Fmt::url(['status' => $key, 'page' => null]) }}" class="{{ $status === $key ? 'on' : '' }}">{{ $label }} <span class="ml-1 tabular-nums opacity-60">{{ Fmt::num($counts[$key] ?? 0) }}</span></a>
             @endforeach
         </nav>
+        <div class="flex flex-wrap gap-3">
+        <nav class="segmented" aria-label="{{ I18n::t('Assignee') }}">
+            @foreach (array_filter(['' => I18n::t('Anyone'), 'me' => $me ? I18n::t('Mine') : null, 'none' => I18n::t('Unassigned')]) as $key => $label)
+                <a href="{{ Fmt::url(['assignee' => $key ?: null, 'page' => null]) }}" class="{{ $assignee === (string) $key ? 'on' : '' }}">{{ $label }}</a>
+            @endforeach
+        </nav>
         <nav class="segmented" aria-label="{{ I18n::t('Platform') }}">
             @foreach ([null => I18n::t('All'), 'php' => I18n::t('Backend'), 'javascript' => I18n::t('Frontend')] as $key => $label)
                 <a href="{{ Fmt::url(['platform' => $key ?: null, 'page' => null]) }}" class="{{ $platform === ($key ?: null) ? 'on' : '' }}">{{ $label }}</a>
             @endforeach
         </nav>
+        </div>
     </div>
 
     <x-laracheck::panel>
@@ -30,6 +37,7 @@
                                 <x-laracheck::platform :platform="$issue->platform" />
                                 <a href="{{ route('laracheck.issues.show', [$issue]) }}" class="truncate font-medium">{{ $issue->exception_class }}</a>
                                 @if ($issue->is_regression && $issue->status === 'unresolved')<span class="chip chip-warning">{{ I18n::t('Regression') }}</span>@endif
+                                @if ($issue->assignee)<span class="chip" title="{{ I18n::t('Assignee') }}">{{ $issue->assignee }}</span>@endif
                             </div>
                             <div class="mt-0.5 truncate text-muted">{{ $issue->message }}</div>
                             @if ($issue->file)<div class="truncate font-mono text-xs text-faint">{{ $issue->file }}:{{ $issue->line }}</div>@endif

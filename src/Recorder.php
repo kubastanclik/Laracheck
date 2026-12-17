@@ -175,7 +175,7 @@ class Recorder
         }
 
         $event += ['trace_id' => $this->traceId, 'timestamp' => microtime(true)];
-        if ($this->sessionId !== null && in_array($event['type'], ['request', 'exception'], true)) {
+        if ($this->sessionId !== null && in_array($event['type'], ['request', 'exception', 'log'], true)) {
             $event += ['session_id' => $this->sessionId];
         }
         $this->events[] = $event;
@@ -272,6 +272,33 @@ class Recorder
             'location' => $this->paths->callerLocation(),
             'timestamp' => microtime(true) - $ms / 1000,
         ]);
+    }
+
+    public const LOG_LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'];
+
+    public function recordLog(string $level, string $message, array $context = []): void
+    {
+        $rank = array_search(strtolower($level), self::LOG_LEVELS, true);
+        $minimum = array_search((string) $this->config('logs.level', 'info'), self::LOG_LEVELS, true);
+        if ($this->storing || $this->capturing || ! $this->config('logs.enabled', true) || $rank === false || $rank < (int) $minimum) {
+            return;
+        }
+
+        // exceptions as "Class: message", then the usual redaction (password, token...)
+        array_walk_recursive($context, function (&$value) {
+            if ($value instanceof Throwable) {
+                $value = $value::class.': '.mb_substr($value->getMessage(), 0, 1000);
+            }
+        });
+        $context = $this->requests->redact($context);
+        $json = $context ? json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+
+        $this->record([
+            'type' => 'log',
+            'level' => self::LOG_LEVELS[$rank],
+            'message' => mb_substr($message, 0, 4000),
+            'context' => $json !== null && strlen($json) > 8000 ? mb_substr($json, 0, 8000) : $json,
+        ], always: $rank >= 3); // warnings and worse: also outside sampled requests and in commands
     }
 
     public function cacheHit(): void

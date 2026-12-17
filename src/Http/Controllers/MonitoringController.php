@@ -5,6 +5,7 @@ namespace Phpguard\Laracheck\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\View\View;
+use Phpguard\Laracheck\Scheduling\ScheduleMonitor;
 use Phpguard\Laracheck\Support\Db;
 use Phpguard\Laracheck\Support\Period;
 use Phpguard\Laracheck\Support\Stats;
@@ -33,7 +34,7 @@ class MonitoringController extends Controller
         ]);
     }
 
-    public function scheduled(Request $request): View
+    public function scheduled(Request $request, ScheduleMonitor $monitor): View
     {
         $period = Period::fromRequest($request);
         $search = trim((string) $request->query('q'));
@@ -42,6 +43,7 @@ class MonitoringController extends Controller
         $tasks = $scope()->selectRaw("task, min(expression) as expression, count(*) as runs,
                 sum(case when status = 'failed' then 1 else 0 end) as failed,
                 sum(case when status = 'skipped' then 1 else 0 end) as skipped,
+                sum(case when status = 'missed' then 1 else 0 end) as missed,
                 avg(duration_ms) as avg_ms, max(occurred_at) as last_run_at")
             ->groupBy('task')->orderBy('task')->get();
 
@@ -51,6 +53,10 @@ class MonitoringController extends Controller
             'period' => $period,
             'search' => $search,
             'tasks' => $tasks,
+            'schedule' => collect($monitor->snapshot()['tasks'] ?? [])
+                ->filter(fn ($t) => $search === '' || str_contains(mb_strtolower($t['task'].' '.$t['expression']), mb_strtolower($search)))->values(),
+            'heartbeat' => $monitor->secondsSinceHeartbeat(),
+            'schedulerDown' => $monitor->isDown(),
             'lastStatus' => $lastStatus,
             'recent' => $scope()->orderByDesc('occurred_at')->limit(50)->get(),
         ]);

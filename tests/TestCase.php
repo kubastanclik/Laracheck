@@ -65,7 +65,7 @@ abstract class TestCase extends Orchestra
     /** As on an app where laracheck was just required and nothing was migrated yet. */
     protected function dropLaracheckTables(): void
     {
-        foreach (['browser_replay_chunks', 'browser_page_views', 'browser_sessions', 'alert_notifications', 'alert_rules',
+        foreach (['logs', 'web_vitals', 'issue_activities', 'deploys', 'browser_replay_chunks', 'browser_page_views', 'browser_sessions', 'alert_notifications', 'alert_rules',
             'notification_events', 'scheduled_task_events', 'job_events', 'outgoing_request_events', 'query_events',
             'request_events', 'issue_events', 'issues'] as $table) {
             Schema::drop('laracheck_'.$table);

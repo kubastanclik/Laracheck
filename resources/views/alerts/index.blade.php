@@ -20,6 +20,7 @@
                             <td class="whitespace-nowrap"><span class="font-medium">{{ $rule->name }}</span> @unless ($rule->enabled)<span class="chip ml-1">{{ I18n::t('Disabled') }}</span>@endunless</td>
                             <td class="w-full">{{ AlertRule::label($rule->type) }}
                                 @if ($rule->threshold !== null)<div class="text-xs text-faint">{{ I18n::t('threshold :threshold · window :window min · pause :cooldown min', ['threshold' => rtrim(rtrim(number_format($rule->threshold, 2, '.', ''), '0'), '.'), 'window' => $rule->window_minutes, 'cooldown' => $rule->cooldown_minutes]) }}</div>@endif
+                                @if ($rule->filterSummary())<div class="mt-1 flex flex-wrap gap-1">@foreach ($rule->filterSummary() as $part)<span class="chip">{{ $part }}</span>@endforeach</div>@endif
                             </td>
                             <td><div class="flex flex-wrap gap-1">@foreach (collect($rule->channels)->pluck('type')->unique() as $type)<span class="chip">{{ $channelLabels[$type] ?? $type }}</span>@endforeach</div></td>
                             <td class="whitespace-nowrap text-faint">{{ Fmt::ago($rule->last_triggered_at) }}</td>

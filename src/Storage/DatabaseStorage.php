@@ -4,6 +4,7 @@ namespace Phpguard\Laracheck\Storage;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use Phpguard\Laracheck\Releases\Deploys;
 use Phpguard\Laracheck\Support\Db;
 use Throwable;
 
@@ -20,6 +21,7 @@ class DatabaseStorage implements Storage
         'job' => 'job_events',
         'scheduled_task' => 'scheduled_task_events',
         'notification' => 'notification_events',
+        'log' => 'logs',
     ];
 
     public function __construct(private IssueRecorder $issues) {}
@@ -33,6 +35,10 @@ class DatabaseStorage implements Storage
         ];
 
         $rows = array_fill_keys(array_keys(self::TABLES), []);
+
+        if ($meta['release'] !== null && ($first = $batch['events'][0] ?? null) && is_array($first)) {
+            $this->attempt(fn () => Deploys::seen($meta['release'], $meta['environment'], self::time($first)));
+        }
 
         foreach ($batch['events'] ?? [] as $event) {
             if (! is_array($event) || ! is_string($event['type'] ?? null)) {
@@ -186,7 +192,7 @@ class DatabaseStorage implements Storage
 
     private function rowScheduledTask(array $e, array $meta): ?array
     {
-        if (! is_string($e['task'] ?? null) || ! in_array($e['status'] ?? null, ['finished', 'failed', 'skipped'], true)) {
+        if (! is_string($e['task'] ?? null) || ! in_array($e['status'] ?? null, ['finished', 'failed', 'skipped', 'missed'], true)) {
             return null;
         }
 
@@ -212,6 +218,21 @@ class DatabaseStorage implements Storage
             'name' => self::str($e['name'], 255),
             'channel' => self::str($e['channel'] ?? null, 255),
             'failed' => (bool) ($e['failed'] ?? false),
+            'occurred_at' => self::time($e),
+        ];
+    }
+
+    private function rowLog(array $e, array $meta): ?array
+    {
+        if (! is_string($e['message'] ?? null) || ! in_array($e['level'] ?? null, \Phpguard\Laracheck\Recorder::LOG_LEVELS, true)) {
+            return null;
+        }
+
+        return [
+            'session_id' => self::uuid($e['session_id'] ?? null),
+            'level' => $e['level'],
+            'message' => self::str($e['message'], 4000),
+            'context' => self::str($e['context'] ?? null, 8000),
             'occurred_at' => self::time($e),
         ];
     }

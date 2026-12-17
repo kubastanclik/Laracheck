@@ -34,8 +34,79 @@
                 </div>
             </div>
         </x-laracheck::panel>
+        <x-laracheck::panel :title="I18n::t('Editor')" :sub="I18n::t('file names in stack traces open in it')" body>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="editor" class="{{ $field }}">{{ I18n::t('Open files in') }}</label>
+                    <select id="editor" name="editor">
+                        <option value="">{{ I18n::t('No editor links') }}</option>
+                        @foreach (\Phpguard\Laracheck\Support\Editor::EDITORS as $key => [$label])<option value="{{ $key }}" @selected(old('editor', $preferences->editor) === $key)>{{ $label }}</option>@endforeach
+                    </select>
+                    @error('editor')<p class="mt-1 text-xs text-critical">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="project_path" class="{{ $field }}">{{ I18n::t('Project folder on this computer') }}</label>
+                    <input id="project_path" type="text" name="project_path" value="{{ old('project_path', $preferences->projectPath) }}" placeholder="{{ base_path() }}" class="font-mono">
+                    <p class="mt-1 text-xs text-faint">{{ I18n::t('Needed when the app runs elsewhere (production, Docker). Empty: the same path as on the server.') }}</p>
+                </div>
+            </div>
+        </x-laracheck::panel>
         <div class="flex justify-end"><button class="btn btn-primary" type="submit">{{ I18n::t('Save settings') }}</button></div>
     </form>
+
+    <x-laracheck::panel :title="I18n::t('Updates')" class="max-w-3xl" body id="updates">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <div class="text-[15px] font-medium">laracheck {{ $installed }}
+                    @if ($updates && $updates['outdated'])<span class="chip chip-info ml-1">{{ I18n::t(':version available', ['version' => $updates['latest']]) }}</span>
+                    @elseif ($updates && $updates['latest'] && ! $updates['development'])<span class="chip chip-good ml-1">{{ I18n::t('Up to date') }}</span>@endif
+                </div>
+                <div class="mt-1 text-xs text-faint">
+                    @if (! $updatesEnabled){{ I18n::t('Checking is off (LARACHECK_UPDATE_CHECK=false).') }}
+                    @elseif ($updates && $updates['checked_at']){{ I18n::t('Last checked :ago.', ['ago' => \Phpguard\Laracheck\Support\Fmt::ago($updates['checked_at'])]) }}
+                    @else{{ I18n::t('Not checked yet.') }}@endif
+                    @if ($updates && $updates['development']) {{ I18n::t('This is a development version, so it is not compared with releases.') }}@endif
+                </div>
+            </div>
+            @if ($updatesEnabled)
+                <form method="POST" action="{{ route('laracheck.updates.check') }}">@csrf<button class="btn btn-sm" type="submit">{{ I18n::t('Check now') }}</button></form>
+            @endif
+        </div>
+
+        @if ($updates && $updates['outdated'])
+            <div class="mt-5">
+                <div class="mb-1.5 text-[13px] font-medium">{{ I18n::t('Update with') }}</div>
+                <div class="flex items-center gap-2"><pre class="block-code grow" id="settings-update-command">php artisan laracheck:update</pre>
+                    <button type="button" class="btn btn-sm" data-copy="#settings-update-command" data-copied="{{ I18n::t('Copied') }}">{{ I18n::t('Copy') }}</button></div>
+                <p class="mt-1.5 text-xs text-faint">{{ I18n::t('Runs composer update for the package, the new migrations and a test event. Deploying with composer install works too: run php artisan migrate afterwards.') }}</p>
+            </div>
+            <div class="mt-6 space-y-5">
+                @foreach ($updates['newer'] as $release)
+                    <article class="border-t border-line-soft pt-4">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ $release['url'] }}" class="font-mono text-[14px] font-medium" rel="noopener" target="_blank">{{ $release['version'] }}</a>
+                            @if ($release['security'])<span class="chip chip-critical">{{ I18n::t('Security fix') }}</span>@endif
+                            @if ($release['date'])<span class="text-xs text-faint">{{ \Phpguard\Laracheck\Support\Fmt::ago($release['date']) }}</span>@endif
+                        </div>
+                        <div class="release-notes mt-2 text-[13px] text-muted">{!! Str::markdown($release['notes'] ?: '', ['html_input' => 'escape', 'allow_unsafe_links' => false]) !!}</div>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+    </x-laracheck::panel>
+
+    <x-laracheck::panel :title="I18n::t('Weekly digest')" class="max-w-3xl" body>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <p class="max-w-prose text-[13px] text-muted">
+                @if (config('laracheck.digest.emails'))
+                    {{ I18n::t('Sent weekly to :list (LARACHECK_DIGEST_EMAILS): errors, new issues, regressions, slow endpoints, failed jobs and cron, compared with the week before.', ['list' => implode(', ', config('laracheck.digest.emails'))]) }}
+                @else
+                    {{ I18n::t('Off. Set LARACHECK_DIGEST_EMAILS to get a weekly summary: errors, new issues, regressions, slow endpoints, failed jobs and cron, compared with the week before.') }}
+                @endif
+            </p>
+            <form method="POST" action="{{ route('laracheck.digest.send') }}">@csrf<button class="btn btn-sm" type="submit">{{ I18n::t('Send now') }}</button></form>
+        </div>
+    </x-laracheck::panel>
 
     <x-laracheck::panel :title="I18n::t('Configuration')" :sub="I18n::t('from config/laracheck.php and .env, read only')" class="max-w-3xl" body>
         <div class="kv">

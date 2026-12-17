@@ -31,7 +31,7 @@ class AlertRuleController extends Controller
     public function create(): View
     {
         return view('laracheck::alerts.form', ['rule' => new AlertRule([
-            'type' => 'new_issue', 'window_minutes' => 5, 'cooldown_minutes' => 30, 'enabled' => true, 'channels' => [],
+            'type' => 'new_issue', 'window_minutes' => 5, 'cooldown_minutes' => 30, 'enabled' => true, 'channels' => [], 'filters' => [],
         ])]);
     }
 
@@ -86,7 +86,22 @@ class AlertRuleController extends Controller
             'slack_webhook' => 'nullable|url:https|max:500',
             'discord_webhook' => 'nullable|url:https|max:500',
             'webhook_url' => 'nullable|url:http,https|max:500',
+            'filters' => 'nullable|array',
+            'filters.platform' => ['nullable', Rule::in(\Phpguard\Laracheck\Models\Issue::PLATFORMS)],
+            'filters.duration_ms' => 'nullable|numeric|min:0',
+            'filters.level' => ['nullable', Rule::in(\Phpguard\Laracheck\Recorder::LOG_LEVELS)],
+            'filters.metric' => ['nullable', Rule::in(array_keys(\Phpguard\Laracheck\Browser\BrowserIngest::VITALS))],
+            'filters.table' => ['nullable', 'string', 'max:128', 'regex:/^[A-Za-z0-9_$.-]+$/'],
+            'filters.message' => 'nullable|string|max:200',
+            'filters.route' => 'nullable|string|max:200',
+            'filters.sql' => 'nullable|string|max:200',
+            'filters.job' => 'nullable|string|max:200',
+            'filters.task' => 'nullable|string|max:200',
+            'filters.host' => 'nullable|string|max:200',
+            'filters.name' => 'nullable|string|max:200',
         ]);
+
+        $filters = $this->filters($data['type'], (array) ($data['filters'] ?? []));
 
         $channels = array_map(fn ($e) => ['type' => 'email', 'target' => $e], self::splitEmails($data['emails'] ?? ''));
         foreach (['slack' => 'slack_webhook', 'discord' => 'discord_webhook', 'webhook' => 'webhook_url'] as $type => $field) {
@@ -107,7 +122,31 @@ class AlertRuleController extends Controller
             'cooldown_minutes' => $data['cooldown_minutes'] ?? 30,
             'enabled' => $request->boolean('enabled', true),
             'channels' => $channels,
+            'filters' => $filters,
         ];
+    }
+
+    /** Only the filters the rule type understands; required ones must be there. */
+    private function filters(string $type, array $input): array
+    {
+        $definition = AlertRule::TYPES[$type];
+        $filters = [];
+        foreach ($definition['filters'] as $key) {
+            $value = is_string($input[$key] ?? null) ? trim($input[$key]) : ($input[$key] ?? null);
+            if ($value !== null && $value !== '') {
+                $filters[$key] = $key === 'duration_ms' ? (float) $value : $value;
+            }
+        }
+
+        $missing = array_diff($definition['required'] ?? [], array_keys($filters));
+        if ($missing) {
+            throw ValidationException::withMessages(array_combine(
+                array_map(fn ($key) => "filters.{$key}", $missing),
+                array_map(fn () => I18n::t('Required for this kind of rule.'), $missing),
+            ));
+        }
+
+        return $filters;
     }
 
     private static function splitEmails(mixed $value): array

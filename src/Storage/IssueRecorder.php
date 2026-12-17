@@ -46,16 +46,27 @@ class IssueRecorder
                     'line' => isset($exception['line']) ? (int) $exception['line'] : null,
                     'level' => DatabaseStorage::str($event['level'] ?? 'error', 16),
                     'platform' => ($event['platform'] ?? 'php') === 'javascript' ? 'javascript' : 'php',
+                    'first_release' => $meta['release'] ?? null,
                     'first_seen_at' => $occurredAt,
                 ]);
+            } elseif ($issue->status === 'resolved' && $issue->resolved_in_release !== null && ($meta['release'] ?? null) === $issue->resolved_in_release) {
+                // resolved in the next release: the old release still throwing it is expected
             } elseif ($issue->status === 'resolved') {
                 $isRegression = true;
                 $issue->status = 'unresolved';
                 $issue->resolved_at = null;
+                $issue->resolved_in_release = null;
                 $issue->is_regression = true;
             }
 
             $issue->events_count = ($issue->events_count ?? 0) + 1;
+
+            if ($issue->snoozeIsOver()) {
+                // "ignore for 24 hours / until 100 more events" is over: back on the list
+                $issue->status = 'unresolved';
+                $issue->snooze_until = null;
+                $issue->snooze_until_events = null;
+            }
             $issue->last_seen_at = $occurredAt;
             $issue->environment = $meta['environment'];
             $issue->last_release = $meta['release'] ?? $issue->last_release;

@@ -85,7 +85,9 @@ class RequestController extends Controller
             ->select('e.id', 'e.issue_id', 'e.occurred_at', 'i.exception_class', 'i.message')
             ->get();
 
-        abort_if(! $request && ! $job && ! $task && $queries->isEmpty() && $exceptions->isEmpty(), 404);
+        $logs = $in('logs')->orderBy('occurred_at')->orderBy('id')->limit(500)->get();
+
+        abort_if(! $request && ! $job && ! $task && $queries->isEmpty() && $exceptions->isEmpty() && $logs->isEmpty(), 404);
 
         $sessionId = $request?->session_id ?? Db::table('browser_page_views')->where('trace_id', $traceId)->value('session_id');
 
@@ -102,6 +104,7 @@ class RequestController extends Controller
             'outgoing' => $in('outgoing_request_events')->orderBy('occurred_at')->get(),
             'notifications' => $in('notification_events')->orderBy('occurred_at')->get(),
             'exceptions' => $exceptions,
+            'logs' => $logs,
             'session' => $sessionId ? Db::table('browser_sessions')->where('id', $sessionId)->first() : null,
         ]);
     }

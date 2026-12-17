@@ -6,6 +6,8 @@
  * the laracheck_sid cookie, so requests and PHP exceptions are stored with the session id; the server
  * answers with X-Laracheck-Trace, which ends up in the breadcrumbs of JavaScript errors.
  */
+import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
+
 (function () {
   'use strict';
 
@@ -63,6 +65,23 @@
   }
 
   var session = load() || { id: uuid(), mode: pickMode(), entry: location.href, last: Date.now() };
+
+  // ---- Core Web Vitals: final values arrive when the page is hidden; registered before our own
+  // "hidden" handlers so they are known by the time the last payload is sent -----------------------
+
+  var vitals = {};
+  var vitalsSent = false;
+  try {
+    [onLCP, onINP, onCLS, onFCP, onTTFB].forEach(function (on) {
+      on(function (metric) { vitals[metric.name.toLowerCase()] = metric.value; });
+    });
+  } catch (e) { /* unsupported browser */ }
+
+  function queueVitals() {
+    if (vitalsSent || !Object.keys(vitals).length) return;
+    vitalsSent = true;
+    queue.push(Object.assign({ type: 'vitals', url: location.href, trace_id: cfg.trace, timestamp: Date.now() }, vitals));
+  }
 
   function save() {
     session.last = Date.now();
@@ -136,8 +155,10 @@
     }).catch(function () {});
   }
 
-  window.addEventListener('pagehide', function () { flush(true); });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(false); });
+  window.addEventListener('pagehide', function () { queueVitals(); flush(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { queueVitals(); flush(false); }
+  });
 
   // ---- breadcrumbs -------------------------------------------------------------------------------
 

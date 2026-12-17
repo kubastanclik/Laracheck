@@ -15,11 +15,20 @@
     $format = fn ($v) => $unit === 'ms' ? Fmt::ms($v) : ($v < 10 && floor($v) != $v ? Fmt::number($v, 1) : Fmt::num($v));
     $span = count($series) > 1 ? $series[1][0] - $series[0][0] : 3600;
     $timeFormat = $span >= 86400 ? 'd.m' : ($span >= 3600 ? 'd.m H:i' : 'H:i');
+    // deploys (laracheck:deploy or a new LARACHECK_RELEASE) as vertical markers
+    $markers = $series ? \Phpguard\Laracheck\Releases\Deploys::markers($series[0][0], $series[count($series) - 1][0], $span) : [];
+    $index = array_flip(array_column($series, 0));
 @endphp
 <div class="chart {{ $tone }}" role="img" aria-label="{{ $label }}">
     <div class="chart-plot">
         @foreach ([1, 0.5, 0] as $f)
             <div class="chart-grid" style="top: {{ (1 - $f) * 100 }}%"><span>{{ $format($nice * $f) }}</span></div>
+        @endforeach
+        @foreach ($markers as $bucket => $releases)
+            @isset($index[$bucket])
+                @php $left = ($index[$bucket] + 0.5) / count($series) * 100; @endphp
+                <div class="chart-marker {{ $left > 80 ? 'end' : '' }}" style="left: {{ round($left, 3) }}%" data-tip="{{ e(I18n::t('Deploy')) }} · <b>{{ e(implode(', ', $releases)) }}</b>"><span>{{ Str::limit(implode(', ', $releases), 14) }}</span></div>
+            @endisset
         @endforeach
         <div class="chart-bars">
             @foreach ($series as [$ts, $value])

@@ -172,4 +172,159 @@ class AlertsTest extends TestCase
         $this->assertSame(0, Db::table('notification_events')->count());
         $this->assertSame(0, Db::table('outgoing_request_events')->count());
     }
+
+    public function test_issue_rules_can_watch_only_frontend_errors(): void
+    {
+        $this->rule('new_issue', ['filters' => ['platform' => 'javascript'], 'channels' => [['type' => 'email', 'target' => 'ops@example.com']]]);
+
+        $this->ingest([Payloads::exception()]);
+        Mail::assertNothingSent();
+
+        $this->ingest([Payloads::exception(['platform' => 'javascript', 'exception' => ['class' => 'TypeError', 'message' => 'x is undefined']])]);
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->subjectLine, 'TypeError'));
+    }
+
+    public function test_issue_rules_can_match_the_message(): void
+    {
+        $this->rule('new_issue', ['filters' => ['message' => 'payment'], 'channels' => [['type' => 'email', 'target' => 'ops@example.com']]]);
+
+        $this->ingest([Payloads::exception()]);
+        Mail::assertNothingSent();
+
+        $this->ingest([Payloads::exception(['exception' => ['class' => 'App\\Exceptions\\GatewayError', 'message' => 'Payment gateway timeout']])]);
+        Mail::assertSent(AlertMail::class, 1);
+    }
+
+    public function test_error_count_can_count_only_frontend_errors(): void
+    {
+        $this->rule('error_count', ['threshold' => 2, 'filters' => ['platform' => 'javascript']]);
+
+        $this->ingest([Payloads::exception(), Payloads::exception(), Payloads::exception(['platform' => 'javascript', 'exception' => ['class' => 'TypeError']])]);
+        $this->artisan('laracheck:alerts');
+        Mail::assertNothingSent();
+
+        $this->ingest([Payloads::exception(['platform' => 'javascript', 'exception' => ['class' => 'TypeError']])]);
+        $this->artisan('laracheck:alerts');
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->body, 'JavaScript'));
+    }
+
+    public function test_issue_spike_fires_when_one_issue_repeats(): void
+    {
+        $this->rule('issue_spike', ['threshold' => 3]);
+
+        $this->ingest([Payloads::exception(), Payloads::exception(['exception' => ['class' => 'LogicException']]), Payloads::exception()]);
+        $this->artisan('laracheck:alerts');
+        Mail::assertNothingSent();
+
+        $this->ingest([Payloads::exception()]);
+        $this->artisan('laracheck:alerts');
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->subjectLine, 'RuntimeException')
+            && str_contains((string) $m->link, '/laracheck/issues/'.Issue::where('exception_class', 'RuntimeException')->value('id')));
+    }
+
+    public function test_error_rate_rule_with_a_route_filter(): void
+    {
+        $this->rule('error_rate', ['threshold' => 50, 'filters' => ['route' => 'checkout']]);
+
+        $this->ingest([
+            Payloads::request(['route' => 'checkout', 'status' => 500]), Payloads::request(['route' => 'checkout']),
+            Payloads::request(['route' => 'home', 'status' => 500]), Payloads::request(['route' => 'home', 'status' => 500]),
+        ]);
+        $this->artisan('laracheck:alerts');
+
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->body, '50%'));
+    }
+
+    public function test_slow_queries_rule_for_one_table(): void
+    {
+        $this->rule('slow_queries', ['threshold' => 1, 'filters' => ['duration_ms' => 200, 'table' => 'orders']]);
+
+        $this->ingest([
+            Payloads::query(['sql' => 'select * from "users"', 'duration_ms' => 900]),
+            Payloads::query(['sql' => 'select * from "orders"', 'duration_ms' => 150]),
+            Payloads::query(['sql' => 'select * from "orders_archive"', 'duration_ms' => 900]),
+        ]);
+        $this->artisan('laracheck:alerts');
+        Mail::assertNothingSent();
+
+        $this->ingest([Payloads::query(['sql' => 'update `orders` set `paid` = ? where `id` = ?', 'duration_ms' => 250])]);
+        $this->artisan('laracheck:alerts');
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => str_contains($m->body, 'orders') && str_contains($m->body, '200 ms'));
+    }
+
+    public function test_table_queries_rule_counts_queries_touching_the_table(): void
+    {
+        $this->rule('table_queries', ['threshold' => 3, 'filters' => ['table' => 'payments']]);
+
+        $this->ingest([
+            Payloads::query(['sql' => 'select * from "payments" where "id" = ?']),
+            Payloads::query(['sql' => 'insert into payments (amount) values (?)']),
+            Payloads::query(['sql' => 'select * from "users" join "payments" on "payments"."user_id" = "users"."id"']),
+            Payloads::query(['sql' => 'select * from "payment_methods"']),
+        ]);
+        $this->artisan('laracheck:alerts');
+
+        Mail::assertSent(AlertMail::class, 1);
+    }
+
+    public function test_n_plus_one_rule(): void
+    {
+        config(['laracheck.n_plus_one_threshold' => 5]);
+        $this->rule('n_plus_one', ['threshold' => 1, 'filters' => ['table' => 'comments']]);
+        $trace = (string) \Illuminate\Support\Str::uuid();
+
+        $this->ingest(array_map(fn () => Payloads::query(['trace_id' => $trace, 'sql' => 'select * from "users" where "id" = ?']), range(1, 6)));
+        $this->artisan('laracheck:alerts');
+        Mail::assertNothingSent();
+
+        $this->ingest(array_map(fn () => Payloads::query(['trace_id' => $trace, 'sql' => 'select * from "comments" where "post_id" = ?']), range(1, 6)));
+        $this->artisan('laracheck:alerts');
+        Mail::assertSent(AlertMail::class, 1);
+    }
+
+    public function test_failed_job_outgoing_http_and_notification_rules_with_filters(): void
+    {
+        $this->rule('failed_jobs', ['threshold' => 1, 'filters' => ['job' => 'Invoice'], 'channels' => [['type' => 'email', 'target' => 'jobs@example.com']]]);
+        $this->rule('failed_outgoing', ['threshold' => 2, 'filters' => ['host' => 'stripe'], 'channels' => [['type' => 'email', 'target' => 'http@example.com']]]);
+        $this->rule('failed_notifications', ['threshold' => 1, 'channels' => [['type' => 'email', 'target' => 'mail@example.com']]]);
+
+        $this->ingest([
+            Payloads::job(['job' => 'App\\Jobs\\SyncStock', 'status' => 'failed']),
+            Payloads::outgoingRequest(['url' => 'https://api.stripe.com/v1/charges', 'status' => 502]),
+            Payloads::outgoingRequest(['url' => 'https://api.stripe.com/v1/refunds', 'status' => null, 'failed' => true]),
+            Payloads::outgoingRequest(['url' => 'https://api.github.com/repos', 'status' => 500]),
+            Payloads::notification(['failed' => true]),
+        ]);
+        $this->artisan('laracheck:alerts');
+
+        Mail::assertNotSent(AlertMail::class, fn (AlertMail $m) => $m->hasTo('jobs@example.com'));
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => $m->hasTo('http@example.com'));
+        Mail::assertSent(AlertMail::class, fn (AlertMail $m) => $m->hasTo('mail@example.com'));
+    }
+
+    public function test_rule_form_stores_only_the_filters_of_the_chosen_type(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post('/laracheck/alerts', [
+            'name' => 'Slow orders', 'type' => 'slow_queries', 'threshold' => 1, 'emails' => 'ops@example.com',
+            'filters' => ['duration_ms' => '300', 'table' => 'orders', 'platform' => 'javascript', 'host' => 'x'],
+        ])->assertRedirect('/laracheck/alerts');
+
+        $this->assertEquals(['duration_ms' => 300, 'table' => 'orders'], AlertRule::sole()->filters);
+        $this->actingAs($admin)->get('/laracheck/alerts')->assertOk()->assertSee('orders')->assertSee('300 ms');
+        $this->actingAs($admin)->get('/laracheck/alerts/'.AlertRule::sole()->id.'/edit')->assertOk()->assertSee('value="orders"', false);
+    }
+
+    public function test_rule_form_validates_required_and_malformed_filters(): void
+    {
+        $admin = $this->admin();
+        $base = ['name' => 'x', 'threshold' => 1, 'emails' => 'ops@example.com'];
+
+        $this->actingAs($admin)->post('/laracheck/alerts', $base + ['type' => 'slow_queries'])->assertSessionHasErrors('filters.duration_ms');
+        $this->actingAs($admin)->post('/laracheck/alerts', $base + ['type' => 'table_queries'])->assertSessionHasErrors('filters.table');
+        $this->actingAs($admin)->post('/laracheck/alerts', $base + ['type' => 'table_queries', 'filters' => ['table' => 'users; drop']])->assertSessionHasErrors('filters.table');
+        $this->actingAs($admin)->post('/laracheck/alerts', $base + ['type' => 'new_issue', 'filters' => ['platform' => 'ruby']])->assertSessionHasErrors('filters.platform');
+        $this->assertSame(0, AlertRule::count());
+    }
 }

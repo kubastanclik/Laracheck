@@ -15,7 +15,7 @@
                 <tr data-section="n-plus-one">
                     <td class="w-full min-w-80">
                         <a href="{{ $show($row) }}" class="sql block no-underline hover:opacity-80">{!! Highlighter::sql(Str::limit($row->statement, 300)) !!}</a>
-                        <div class="mt-0.5 flex items-center gap-2 text-xs text-faint"><span class="chip chip-warning">N+1</span>{{ $row->location }}</div>
+                        <div class="mt-0.5 flex items-center gap-2 text-xs text-faint"><span class="chip chip-warning">N+1</span><x-laracheck::location :value="$row->location" /></div>
                     </td>
                     <td class="num">{{ Fmt::num($row->traces) }}</td>
                     <td class="num font-medium text-warning">{{ Fmt::num($row->max_repeats) }}×</td>
@@ -30,7 +30,7 @@
                 <tr data-section="slow">
                     <td class="w-full min-w-80">
                         <a href="{{ $show($row) }}" class="sql block no-underline hover:opacity-80">{!! Highlighter::sql(Str::limit($row->statement, 300)) !!}</a>
-                        <div class="mt-0.5 text-xs text-faint">{{ $row->location }}</div>
+                        <div class="mt-0.5 text-xs text-faint"><x-laracheck::location :value="$row->location" /></div>
                     </td>
                     <td class="num">{{ Fmt::num($row->slow_count) }}</td>
                     <td class="num">{{ Fmt::ms($row->avg_ms) }}</td>
@@ -50,7 +50,7 @@
             <tbody>
             @foreach ($rows as $row)
                 <tr data-section="all">
-                    <td class="w-full min-w-80"><a href="{{ $show($row) }}" class="sql block no-underline hover:opacity-80">{!! Highlighter::sql(Str::limit($row->statement, 300)) !!}</a><div class="mt-0.5 text-xs text-faint">{{ $row->connection_name }}</div></td>
+                    <td class="w-full min-w-80"><a href="{{ $show($row) }}" class="sql block no-underline hover:opacity-80">{!! Highlighter::sql(Str::limit($row->statement, 300)) !!}</a><div class="mt-0.5 text-xs text-faint">{{ $row->connection_name }}@if ($row->location) · <x-laracheck::location :value="$row->location" />@endif</div></td>
                     <td class="num">{{ Fmt::num($row->total) }}</td>
                     <td class="num font-medium">{{ Fmt::ms($row->total_ms) }}</td>
                     <td class="num">{{ Fmt::ms($row->avg_ms) }}</td>

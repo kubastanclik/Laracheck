@@ -25,6 +25,8 @@ use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Queue\Events\WorkerStopping;
+use Phpguard\Laracheck\Scheduling\ScheduleMonitor;
+use Phpguard\Laracheck\Scheduling\TaskName;
 use Throwable;
 
 /**
@@ -147,13 +149,15 @@ class EventSubscriber
         $this->recorder->flush();
         unset($this->recordedTasks[$id]);
 
-        if (str_contains($this->taskName($event->task), 'laracheck:')) {
+        $name = $this->taskName($event->task);
+        if (TaskName::isOwn($name)) {
             $this->ownTasks[$id] = true;
             $this->recorder->startTrace(active: false);
 
             return;
         }
 
+        ScheduleMonitor::taskStarted($name);
         $this->recorder->startTrace();
     }
 
@@ -201,6 +205,7 @@ class EventSubscriber
     public function messageLogged(MessageLogged $event): void
     {
         $this->recorder->addBreadcrumb('log.'.$event->level, mb_substr((string) $event->message, 0, 500));
+        $this->recorder->recordLog((string) $event->level, (string) $event->message, (array) $event->context);
     }
 
     private function recordJob(string $connection, Job $job, string $status, ?Throwable $exception = null): void
@@ -275,10 +280,7 @@ class EventSubscriber
     /** "'/usr/bin/php8.4' 'artisan' reports:daily" → "php artisan reports:daily" */
     private function taskName(ScheduledEvent $task): string
     {
-        $summary = (string) $task->getSummaryForDisplay();
-        $summary = preg_replace("/^.*?'?[^'\\s]*php[^'\\s]*'?\\s+'?artisan'?\\s+/", 'php artisan ', $summary);
-
-        return mb_substr(preg_replace('/\\s*>\\s*.+$/', '', $summary), 0, 255);
+        return TaskName::of($task);
     }
 
     private function stripQuery(string $url): string

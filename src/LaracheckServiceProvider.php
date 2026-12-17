@@ -12,9 +12,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Phpguard\Laracheck\Commands\AlertsCommand;
+use Phpguard\Laracheck\Commands\DeployCommand;
+use Phpguard\Laracheck\Commands\DigestCommand;
 use Phpguard\Laracheck\Commands\InstallCommand;
 use Phpguard\Laracheck\Commands\PruneCommand;
 use Phpguard\Laracheck\Commands\TestCommand;
+use Phpguard\Laracheck\Commands\UpdateCommand;
 use Phpguard\Laracheck\Browser\Injector;
 use Phpguard\Laracheck\Http\Middleware\ApplyPreferences;
 use Phpguard\Laracheck\Http\Middleware\Authorize;
@@ -62,13 +65,16 @@ class LaracheckServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->publishes([__DIR__.'/../config/laracheck.php' => config_path('laracheck.php')], 'laracheck-config');
-            $this->commands([InstallCommand::class, TestCommand::class, AlertsCommand::class, PruneCommand::class]);
+            $this->commands([InstallCommand::class, TestCommand::class, AlertsCommand::class, PruneCommand::class, UpdateCommand::class, DeployCommand::class, DigestCommand::class]);
         }
 
         if ($config->get('laracheck.schedule', true)) {
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
                 $schedule->command('laracheck:alerts')->everyMinute()->withoutOverlapping()->runInBackground();
                 $schedule->command('laracheck:prune')->dailyAt('03:15')->withoutOverlapping();
+                if (config('laracheck.digest.emails')) {
+                    $schedule->command('laracheck:digest')->weeklyOn((int) config('laracheck.digest.day', 1), (string) config('laracheck.digest.time', '08:00'));
+                }
             });
         }
 

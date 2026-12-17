@@ -3,7 +3,9 @@
 namespace Phpguard\Laracheck\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Console\Scheduling\Schedule;
 use Phpguard\Laracheck\Alerts\ThresholdEvaluator;
+use Phpguard\Laracheck\Scheduling\ScheduleMonitor;
 
 class AlertsCommand extends Command
 {
@@ -11,8 +13,11 @@ class AlertsCommand extends Command
 
     protected $description = 'Evaluate laracheck threshold alert rules and send notifications';
 
-    public function handle(ThresholdEvaluator $evaluator): int
+    public function handle(ThresholdEvaluator $evaluator, ScheduleMonitor $monitor, Schedule $schedule): int
     {
+        // heartbeat, schedule snapshot and missed runs first: "missed runs" rules count them right away
+        $monitor->tick($schedule);
+
         $this->info('Alert rules fired: '.$evaluator->evaluate());
 
         return self::SUCCESS;

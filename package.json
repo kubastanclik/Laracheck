@@ -4,7 +4,7 @@
   "scripts": {
     "build": "npm run build:css && npm run build:js",
     "build:css": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --minify && node resources/css/copy-fonts.mjs",
-    "build:js": "esbuild resources/js/browser.js resources/js/recorder.js resources/js/replay.js resources/js/laracheck.js --bundle --minify --format=iife --target=es2018 --legal-comments=none --outdir=resources/dist",
+    "build:js": "esbuild resources/js/browser.js resources/js/recorder.js resources/js/replay.js resources/js/laracheck.js --bundle --minify --format=iife --target=es2018 --legal-comments=eof --outdir=resources/dist",
     "watch": "tailwindcss -i resources/css/laracheck.css -o resources/dist/laracheck.css --watch"
   },
   "devDependencies": {
@@ -14,6 +14,7 @@
     "@rrweb/replay": "^2.4.0",
     "@tailwindcss/cli": "^4.1.0",
     "esbuild": "^0.28.2",
-    "tailwindcss": "^4.1.0"
+    "tailwindcss": "^4.1.0",
+    "web-vitals": "^6.2.3"
   }
 }

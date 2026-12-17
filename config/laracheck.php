@@ -13,6 +13,12 @@ return [
     'locale' => env('LARACHECK_LOCALE', 'en'), // en | pl (also used for alert e-mails)
     'theme' => env('LARACHECK_THEME', 'system'), // system | light | dark
 
+    // "Open in editor" links on stack frames and query locations (each developer can change both in Settings):
+    // phpstorm, idea, vscode, cursor, windsurf, zed, sublime, nova. The path is where the project lives on
+    // the developer's computer (null: same as on the server).
+    'editor' => env('LARACHECK_EDITOR'),
+    'editor_path' => env('LARACHECK_EDITOR_PATH'),
+
     // Route middleware for the dashboard. 'web' gives sessions, CSRF and the logged-in user.
     'middleware' => ['web'],
 
@@ -44,6 +50,13 @@ return [
     // Exceptions, failed jobs and failed scheduled tasks are always stored.
     'sample_rate' => (float) env('LARACHECK_SAMPLE_RATE', 1.0),
 
+    // Log messages (Log::warning(...) etc.) from this level up are stored and searchable, linked to the
+    // request or job that wrote them. Warnings and worse are kept even for requests not sampled.
+    'logs' => [
+        'enabled' => (bool) env('LARACHECK_LOGS', true),
+        'level' => env('LARACHECK_LOG_LEVEL', 'info'), // debug, info, notice, warning, error, critical, alert, emergency
+    ],
+
     // Request paths (fnmatch patterns, without leading slash) that are never recorded.
     // The dashboard itself ({path}*) is always ignored.
     'ignore_paths' => ['up', 'telescope*', 'horizon*', 'pulse*', '_debugbar*', 'livewire/livewire.js*'],
@@ -72,6 +85,25 @@ return [
     // A single query taking at least this long (ms) is listed under "Slow queries".
     'slow_query_ms' => (float) env('LARACHECK_SLOW_QUERY_MS', 100),
 
+    // Weekly summary by e-mail (Mondays 08:00): errors, new issues, regressions, slow endpoints, failed jobs and
+    // cron, compared with the week before. Comma separated addresses; empty = no digest.
+    'digest' => [
+        'emails' => array_values(array_filter(array_map('trim', explode(',', (string) env('LARACHECK_DIGEST_EMAILS', ''))))),
+        'day' => (int) env('LARACHECK_DIGEST_DAY', 1), // 0 = Sunday, 1 = Monday...
+        'time' => env('LARACHECK_DIGEST_TIME', '08:00'),
+    ],
+
+    // "Create GitHub issue" on every issue page (owner/repo). The user submits the prefilled form, no token needed.
+    'github_repository' => env('LARACHECK_GITHUB_REPO'),
+
+    // New laracheck versions: checked twice a day (only the package name is sent) and announced in the
+    // dashboard. Versions from Packagist, release notes from this GitHub repository.
+    'updates' => [
+        'check' => (bool) env('LARACHECK_UPDATE_CHECK', true),
+        'repository' => 'kubastanclik/Laracheck',
+        'composer' => env('LARACHECK_COMPOSER', 'composer'), // used by php artisan laracheck:update
+    ],
+
     // Per request/job caps so a runaway loop can't produce megabytes of data.
     'max_queries_per_trace' => 500,
     'max_buffered_events' => 1000,
@@ -96,6 +128,12 @@ return [
             'mask_all_inputs' => true,
             'mask_all_text' => (bool) env('LARACHECK_REPLAY_MASK_TEXT', false),
         ],
+
+        // JavaScript stack traces mapped back to your source files with the bundler's source maps (Vite:
+        // build: { sourcemap: 'hidden' }). Maps are read from public/ or from this folder (same layout as
+        // public/), e.g. when your deploy moves *.map files off the web server.
+        'sourcemaps' => (bool) env('LARACHECK_SOURCEMAPS', true),
+        'sourcemaps_path' => env('LARACHECK_SOURCEMAPS_PATH'),
 
         // Ingest requests per minute from one IP address, and the largest accepted payload (decompressed).
         'rate_limit' => (int) env('LARACHECK_BROWSER_RATE_LIMIT', 300),

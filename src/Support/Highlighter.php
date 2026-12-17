@@ -78,6 +78,37 @@ class Highlighter
         return $result;
     }
 
+    private const JS_KEYWORDS = ['await', 'async', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'delete', 'do',
+        'else', 'export', 'extends', 'finally', 'for', 'from', 'function', 'if', 'import', 'in', 'instanceof', 'let', 'new', 'of',
+        'return', 'static', 'super', 'switch', 'this', 'throw', 'try', 'typeof', 'var', 'void', 'while', 'yield', 'true', 'false',
+        'null', 'undefined'];
+
+    /**
+     * JavaScript / TypeScript lines (source-mapped browser frames). Line by line: a comment or template
+     * string spanning lines is only highlighted on its own lines, which is fine for a short excerpt.
+     *
+     * @param  array<int, string>  $lines
+     * @return array<int, string>
+     */
+    public static function js(array $lines): array
+    {
+        $pattern = '~(//.*$|/\*.*?(?:\*/|$))|("(?:[^"\\\\]|\\\\.)*"?|\'(?:[^\'\\\\]|\\\\.)*\'?|`(?:[^`\\\\]|\\\\.)*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Za-z_$][\w$]*)|([\s\S])~';
+
+        return array_map(fn (string $line) => preg_replace_callback($pattern, function (array $m) {
+            $text = e($m[0]);
+
+            return match (true) {
+                ($m[1] ?? '') !== '' => "<span class=\"tok-cmt\">{$text}</span>",
+                ($m[2] ?? '') !== '' => "<span class=\"tok-str\">{$text}</span>",
+                ($m[3] ?? '') !== '' => "<span class=\"tok-num\">{$text}</span>",
+                ($m[4] ?? '') !== '' => in_array($m[0], self::JS_KEYWORDS, true) ? "<span class=\"tok-kw\">{$text}</span>" : "<span class=\"tok-fn\">{$text}</span>",
+                ($m[5] ?? '') !== '' && in_array($m[0], self::JS_KEYWORDS, true) => "<span class=\"tok-kw\">{$text}</span>",
+                ($m[5] ?? '') !== '' && ctype_upper($m[0][0]) => "<span class=\"tok-cls\">{$text}</span>",
+                default => $text,
+            };
+        }, $line), $lines);
+    }
+
     public static function sql(?string $sql): string
     {
         if ($sql === null || $sql === '') {

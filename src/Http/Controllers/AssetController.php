@@ -11,6 +11,7 @@ class AssetController extends Controller
         'laracheck.css' => 'text/css; charset=UTF-8',
         'laracheck.js' => 'application/javascript; charset=UTF-8',
         'replay.js' => 'application/javascript; charset=UTF-8',
+        'favicon.svg' => 'image/svg+xml',
         'geist-latin.woff2' => 'font/woff2',
         'geist-latin-ext.woff2' => 'font/woff2',
         'geist-mono-latin.woff2' => 'font/woff2',

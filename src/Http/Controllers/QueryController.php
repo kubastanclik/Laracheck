@@ -99,7 +99,7 @@ class QueryController extends Controller
                 ->groupBy('sql_hash')->orderByDesc($sort)->orderBy('sql_hash'),
 
             default => $this->scope($period, $search)
-                ->selectRaw('sql_hash, min(statement) as statement, min(connection) as connection_name, count(*) as total, '
+                ->selectRaw('sql_hash, min(statement) as statement, min(connection) as connection_name, min(location) as location, count(*) as total, '
                     .'sum(duration_ms) as total_ms, avg(duration_ms) as avg_ms, max(duration_ms) as max_ms, '
                     .Stats::percentileSql('duration_ms', 0.95).' as p95')
                 ->groupBy('sql_hash')->orderByDesc($sort)->orderBy('sql_hash'),

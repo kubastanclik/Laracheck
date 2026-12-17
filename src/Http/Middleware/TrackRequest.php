@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Phpguard\Laracheck\Browser\Injector;
 use Phpguard\Laracheck\Recorder;
+use Phpguard\Laracheck\Scheduling\ScheduleMonitor;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -35,5 +36,13 @@ class TrackRequest
         }
 
         return $response;
+    }
+
+    /** After the response was sent: notice a dead scheduler (throttled to once every 5 minutes). */
+    public function terminate(Request $request, $response): void
+    {
+        if ($this->recorder->enabled()) {
+            app(ScheduleMonitor::class)->checkFromTraffic();
+        }
     }
 }

@@ -4,7 +4,23 @@ document.addEventListener('DOMContentLoaded', () => {
   copyButtons();
   palette();
   themePreview();
+  updates();
 });
+
+// New laracheck version: warm the cached status in the background, and remember a dismissed banner.
+function updates() {
+  const ping = document.querySelector('[data-update-ping]');
+  if (ping) fetch(ping.dataset.updatePing, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => {});
+
+  const banner = document.querySelector('[data-update-banner]');
+  if (!banner) return;
+  const key = 'laracheck:dismissed-update';
+  if (localStorage.getItem(key) === banner.dataset.version) banner.remove();
+  banner.querySelector('[data-dismiss-update]')?.addEventListener('click', () => {
+    localStorage.setItem(key, banner.dataset.version);
+    banner.remove();
+  });
+}
 
 function charts() {
   document.querySelectorAll('.chart').forEach((chart) => {

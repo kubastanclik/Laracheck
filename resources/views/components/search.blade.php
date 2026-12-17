@@ -1,4 +1,4 @@
-@props(['value' => '', 'placeholder' => null, 'keep' => ['period', 'sort', 'status', 'platform', 'filter', 'method', 'route']])
+@props(['value' => '', 'placeholder' => null, 'keep' => ['period', 'sort', 'status', 'platform', 'filter', 'method', 'route', 'assignee', 'release', 'level']])
 @use('Phpguard\Laracheck\Support\I18n')
 {{-- GET search box: keeps the page's other filters, drops the page number. --}}
 <form method="GET" role="search" {{ $attributes->merge(['class' => 'relative w-full sm:w-64']) }}>

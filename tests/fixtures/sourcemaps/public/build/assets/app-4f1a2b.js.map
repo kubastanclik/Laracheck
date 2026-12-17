@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["../../../resources/js/cart.js"],
+  "sourcesContent": ["// Cart widget used by the source map tests.\nexport function renderCart(cart) {\n  const count = cart.items.length;\n\n  return 'Items: ' + count + ', total: ' + cart.summary.total;\n}\n\nexport function boot() {\n  document.querySelector('#cart').textContent = renderCart(window.cartData);\n}\n"],
+  "mappings": "AACO,SAASA,EAAWC,EAAM,CAG/B,MAAO,UAFOA,EAAK,MAAM,OAEE,YAAcA,EAAK,QAAQ,KACxD,CAEO,SAASC,GAAO,CACrB,SAAS,cAAc,OAAO,EAAE,YAAcF,EAAW,OAAO,QAAQ,CAC1E",
+  "names": ["renderCart", "cart", "boot"]
+}

@@ -36,6 +36,7 @@
   --color-good: #1d8a4e;
   --color-highlight: #fff7db;
   --color-js: #8f7700;
+  --color-logo-shade: #F79283; /* the logo's lighter facet (logos/logo_balck.svg) */
 
   /* syntax highlighting (stack traces, SQL) */
   --color-tok-kw: #8b3fd9;
@@ -54,7 +55,7 @@
   color-scheme: dark;
   --color-canvas: #0d0d10; --color-surface: #15151a; --color-sunken: #1c1c22; --color-line: #2a2a31; --color-line-soft: #222228;
   --color-ink: #ececf0; --color-muted: #a8a8b3; --color-faint: #74747f; --color-accent: #5c9cf0; --color-series: #4d95ec;
-  --color-critical: #f0595b; --color-warning: #e0a63a; --color-good: #45c07c; --color-highlight: #3a3118; --color-js: #e3c84a;
+  --color-critical: #f0595b; --color-warning: #e0a63a; --color-good: #45c07c; --color-highlight: #3a3118; --color-js: #e3c84a; --color-logo-shade: #8E291A;
   --color-tok-kw: #c79bff; --color-tok-str: #7fdc9f; --color-tok-var: #8cc4ff; --color-tok-num: #ffb46b; --color-tok-cmt: #6f6f7b;
   --color-tok-fn: #6fd6e6; --color-tok-cls: #f2c27b; --color-tok-id: #8cc4ff;
 }
@@ -63,7 +64,7 @@
   [data-theme=system] {
     --color-canvas: #0d0d10; --color-surface: #15151a; --color-sunken: #1c1c22; --color-line: #2a2a31; --color-line-soft: #222228;
     --color-ink: #ececf0; --color-muted: #a8a8b3; --color-faint: #74747f; --color-accent: #5c9cf0; --color-series: #4d95ec;
-    --color-critical: #f0595b; --color-warning: #e0a63a; --color-good: #45c07c; --color-highlight: #3a3118; --color-js: #e3c84a;
+    --color-critical: #f0595b; --color-warning: #e0a63a; --color-good: #45c07c; --color-highlight: #3a3118; --color-js: #e3c84a; --color-logo-shade: #8E291A;
     --color-tok-kw: #c79bff; --color-tok-str: #7fdc9f; --color-tok-var: #8cc4ff; --color-tok-num: #ffb46b; --color-tok-cmt: #6f6f7b;
     --color-tok-fn: #6fd6e6; --color-tok-cls: #f2c27b; --color-tok-id: #8cc4ff;
   }
@@ -136,7 +137,9 @@
   .frame > summary::-webkit-details-marker { display: none; }
   .frame.vendor > summary { @apply text-faint; }
   .frame .loc { @apply shrink-0; }
-  .frame .fn { @apply min-w-0 truncate text-faint; }
+  .frame .fn { @apply min-w-0 grow truncate text-faint; }
+  .frame .editor-open { @apply ml-auto shrink-0 self-center rounded p-1 text-faint transition hover:bg-sunken hover:text-accent; }
+  .editor-link { @apply text-inherit underline decoration-dotted decoration-faint/60 underline-offset-2 hover:text-accent hover:decoration-accent; }
   .frame.app .loc { @apply font-medium text-ink; }
   .frame .code { @apply overflow-x-auto border-t border-line-soft bg-sunken/70 py-2 font-mono text-[12.5px] leading-[1.7]; }
   .frame .code > div { @apply flex whitespace-pre; }
@@ -155,6 +158,10 @@
   .chart-bar { @apply w-full max-w-6 rounded-t-[4px] bg-series; min-height: 2px; }
   .chart-bar.zero { @apply bg-line-soft; min-height: 1px; }
   .chart.critical .chart-bar:not(.zero) { @apply bg-critical; }
+  .chart-marker { @apply absolute inset-y-0 z-[1] w-3 -translate-x-1/2 cursor-default; }
+  .chart-marker::before { content: ''; @apply absolute inset-y-0 left-1/2 border-l border-dashed border-accent/70; }
+  .chart-marker span { @apply absolute -top-1 left-1/2 ml-1 rounded-sm bg-accent px-1 font-mono text-[9.5px] leading-[14px] whitespace-nowrap text-surface; }
+  .chart-marker.end span { @apply right-1/2 left-auto mr-1 ml-0; }
   .chart-x { @apply mt-1.5 ml-12 flex justify-between text-[10.5px] text-faint tabular-nums; }
   .chart-tip { @apply pointer-events-none absolute z-10 hidden -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-surface shadow-lg; }
 
@@ -167,6 +174,27 @@
   .tok-fn { color: var(--color-tok-fn); }
   .tok-cls { color: var(--color-tok-cls); }
   .tok-id { color: var(--color-tok-id); }
+
+  .logo-shade { fill: var(--color-logo-shade); }
+
+  /* release notes (markdown from GitHub releases) */
+  .release-notes h1, .release-notes h2, .release-notes h3, .release-notes h4 { @apply mt-3 mb-1 text-[13px] font-semibold text-ink; }
+  .release-notes ul { @apply my-1 list-disc space-y-0.5 pl-5; }
+  .release-notes p { @apply my-1; }
+  .release-notes code { @apply rounded bg-sunken px-1 font-mono text-[12px]; }
+  .release-notes a { @apply text-accent hover:underline; }
+
+  /* small dropdown menu (details/summary) */
+  .menu { @apply relative; }
+  .menu > summary { @apply list-none; }
+  .menu > summary::-webkit-details-marker { display: none; }
+  .menu-list { @apply absolute right-0 z-20 mt-1 flex min-w-48 flex-col rounded-lg border border-line bg-surface p-1 shadow-lg; }
+  .menu-list button { @apply cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[13px] text-ink hover:bg-sunken; }
+
+  .log-entry > summary { @apply cursor-pointer list-none; }
+  .log-entry > summary::-webkit-details-marker { display: none; }
+  .log-entry > summary::after { content: ' +'; @apply text-faint; }
+  .log-entry[open] > summary::after { content: ' −'; }
 
   .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-sunken px-1 font-sans text-[11px] leading-none font-medium text-faint; }
 

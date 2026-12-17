@@ -24,7 +24,8 @@ class IssueAlerts
             return;
         }
 
-        $rules = AlertRule::where('type', $type)->where('enabled', true)->get();
+        $rules = AlertRule::where('type', $type)->where('enabled', true)->get()
+            ->filter(fn (AlertRule $rule) => $rule->matchesIssue($issue));
         if ($rules->isEmpty()) {
             return;
         }

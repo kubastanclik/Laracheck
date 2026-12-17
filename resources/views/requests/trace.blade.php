@@ -62,6 +62,20 @@
         </x-laracheck::panel>
     @endif
 
+    @if ($logs->isNotEmpty())
+        <x-laracheck::panel :title="I18n::t('Logs')" :sub="Fmt::num($logs->count())">
+            <table class="data"><tbody>
+            @foreach ($logs as $log)
+                <tr>
+                    <td class="whitespace-nowrap text-faint tabular-nums">{{ Fmt::time($log->occurred_at) }}</td>
+                    <td><x-laracheck::log-level :level="$log->level" /></td>
+                    <td class="mono w-full break-words">{{ $log->message }}@if ($log->context)<div class="mt-1 truncate font-mono text-xs text-faint">{{ Str::limit($log->context, 300) }}</div>@endif</td>
+                </tr>
+            @endforeach
+            </tbody></table>
+        </x-laracheck::panel>
+    @endif
+
     <x-laracheck::panel :title="I18n::t('SQL queries')" :sub="I18n::choice(':count query|:count queries', count($queries)).', '.I18n::t(':time in total', ['time' => Fmt::ms($totalQueryMs)])">
         <x-slot:aside>@if ($repeated->isNotEmpty())<span class="chip chip-dot chip-warning">N+1: {{ I18n::choice(':count repeated query|:count repeated queries', $repeated->count()) }}</span>@endif</x-slot:aside>
         @forelse ($queries as $q)
@@ -69,7 +83,7 @@
             <div class="grid grid-cols-[1fr_auto] items-start gap-4 border-b border-line-soft px-5 py-2.5 last:border-0 {{ $isRepeated ? 'bg-warning/[0.06]' : '' }}">
                 <div class="min-w-0">
                     <div class="sql">{!! Highlighter::sql($q->statement) !!}</div>
-                    <div class="mt-0.5 text-xs text-faint">{{ $q->location ?? '' }}@if ($isRepeated) · <span class="font-medium text-warning">{{ I18n::t('repeated :count×', ['count' => $repeated[$q->sql_hash]]) }}</span>@endif</div>
+                    <div class="mt-0.5 text-xs text-faint"><x-laracheck::location :value="$q->location" />@if ($isRepeated) · <span class="font-medium text-warning">{{ I18n::t('repeated :count×', ['count' => $repeated[$q->sql_hash]]) }}</span>@endif</div>
                 </div>
                 <div class="flex w-28 items-center justify-end gap-2">
                     <div class="h-1.5 grow overflow-hidden rounded-full bg-sunken" aria-hidden="true"><div class="h-full rounded-full bg-series" style="width: {{ max(2, round($q->duration_ms / $maxQueryMs * 100)) }}%"></div></div>

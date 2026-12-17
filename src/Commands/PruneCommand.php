@@ -12,7 +12,7 @@ class PruneCommand extends Command
     protected $description = 'Delete laracheck events older than the retention period (issues are kept)';
 
     private const TABLES = ['issue_events', 'request_events', 'query_events', 'outgoing_request_events',
-        'job_events', 'scheduled_task_events', 'notification_events'];
+        'job_events', 'scheduled_task_events', 'notification_events', 'logs'];
 
     public function handle(): int
     {
@@ -31,7 +31,7 @@ class PruneCommand extends Command
         }
 
         // Browser sessions with their page views and replay recordings.
-        foreach (['browser_page_views' => 'occurred_at', 'browser_replay_chunks' => 'occurred_at', 'browser_sessions' => 'last_seen_at'] as $table => $column) {
+        foreach (['web_vitals' => 'occurred_at', 'browser_page_views' => 'occurred_at', 'browser_replay_chunks' => 'occurred_at', 'browser_sessions' => 'last_seen_at'] as $table => $column) {
             $deleted = 0;
             do {
                 $ids = Db::table($table)->where($column, '<', $cutoff)->limit(5000)->pluck('id');

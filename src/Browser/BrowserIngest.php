@@ -26,7 +26,7 @@ class BrowserIngest
 
     private const MAX_REPLAY_EVENTS = 20_000;
 
-    public function __construct(private IssueRecorder $issues) {}
+    public function __construct(private IssueRecorder $issues, private SourceMaps $sourceMaps) {}
 
     /** @throws \InvalidArgumentException for payloads that are not ours */
     public function ingest(array $payload, ?string $userAgent, ?string $ip): void
@@ -55,6 +55,9 @@ class BrowserIngest
                         break;
                     case 'error':
                         $counts['errors_count'] += $this->error($id, $event, $session, $userAgent, $skew, $nowMs);
+                        break;
+                    case 'vitals':
+                        $this->vitals($id, $event, $userAgent, $skew, $nowMs);
                         break;
                     case 'replay':
                         $bytes = $this->replay($id, $event);
@@ -128,7 +131,8 @@ class BrowserIngest
     private function error(string $session, array $event, array $sessionData, ?string $userAgent, int $skew, int $nowMs): int
     {
         $message = DatabaseStorage::str($event['message'] ?? '', 4000) ?? '';
-        $frames = $this->frames($event['frames'] ?? [], (string) ($sessionData['url'] ?? $event['url'] ?? ''));
+        $pageUrl = (string) ($sessionData['url'] ?? $event['url'] ?? '');
+        $frames = $this->sourceMaps->resolve($this->frames($event['frames'] ?? [], $pageUrl), parse_url($pageUrl, PHP_URL_HOST) ?: null);
 
         if ($this->isNoise($message, $frames)) {
             return 0;
@@ -175,6 +179,40 @@ class BrowserIngest
         ]);
 
         return 1;
+    }
+
+    /** Valid range per metric: browsers do send garbage now and then. */
+    public const VITALS = ['lcp' => 120_000, 'inp' => 60_000, 'cls' => 10, 'fcp' => 120_000, 'ttfb' => 120_000];
+
+    private function vitals(string $session, array $event, ?string $userAgent, int $skew, int $nowMs): void
+    {
+        $url = self::url($event['url'] ?? null);
+        $values = [];
+        foreach (self::VITALS as $metric => $max) {
+            $value = $event[$metric] ?? null;
+            $values[$metric] = is_numeric($value) && $value >= 0 && $value <= $max ? round((float) $value, $metric === 'cls' ? 4 : 1) : null;
+        }
+        if ($url === null || array_filter($values, fn ($v) => $v !== null) === []) {
+            return;
+        }
+
+        Db::table('web_vitals')->insert($values + [
+            'session_id' => $session,
+            'trace_id' => self::uuid($event['trace_id'] ?? null),
+            'path' => mb_substr(self::pathPattern($url), 0, 500),
+            'url' => DatabaseStorage::str($url, 2048),
+            'device' => preg_match('/Mobi|iPhone|Android.+Mobile|Windows Phone/i', (string) $userAgent) ? 'mobile' : 'desktop',
+            'occurred_at' => self::time(self::serverMs($event, $skew, $nowMs)),
+        ]);
+    }
+
+    /** https://shop.test/products/1842?ref=x → /products/{id} (ids, uuids and hashes collapse). */
+    public static function pathPattern(string $url): string
+    {
+        $segments = array_map(fn ($s) => preg_match('/^(\d+|[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|[A-Za-z0-9_-]{22,})$/i', $s) ? '{id}' : $s,
+            explode('/', (string) parse_url($url, PHP_URL_PATH)));
+
+        return '/'.ltrim(implode('/', $segments), '/');
     }
 
     private function replay(string $session, array $event): int

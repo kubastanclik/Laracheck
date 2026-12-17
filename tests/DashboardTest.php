@@ -60,6 +60,8 @@ class DashboardTest extends TestCase
             ->assertOk()->assertHeader('Content-Type', 'text/css; charset=UTF-8');
         $this->actingAs($this->admin())->get('/laracheck/assets/geist-latin-ext.woff2')
             ->assertOk()->assertHeader('Content-Type', 'font/woff2');
+        $this->actingAs($this->admin())->get('/laracheck/assets/favicon.svg')
+            ->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->actingAs($this->admin())->get('/laracheck/assets/../../composer.json')->assertNotFound();
     }
 
