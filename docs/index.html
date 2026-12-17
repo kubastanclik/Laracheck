@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Laracheck · Error tracking, performance and session replay inside your Laravel app</title>
+    <meta name="description" content="One Composer package adds error tracking, performance monitoring and session replays to your Laravel app. No servers, no API keys, your data stays in your database.">
+    <meta name="theme-color" content="#0d0d10">
+    <meta property="og:title" content="Laracheck">
+    <meta property="og:description" content="Errors, performance and session replays, inside your Laravel app.">
+    <meta property="og:image" content="assets/session-replay.webp">
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <link rel="preload" href="assets/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.2" defer></script>
+    <style>
+        @font-face { font-family: 'Geist'; font-weight: 100 900; font-display: swap; src: url(assets/geist-latin.woff2) format('woff2'); }
+        @font-face { font-family: 'Geist Mono'; font-weight: 100 900; font-display: swap; src: url(assets/geist-mono-latin.woff2) format('woff2'); }
+
+        /*
+         * Tokens: the dashboard's dark theme + the logo's reds (logos/app-icon.svg).
+         * Shape rule: buttons, inputs and code 10px; panels and images 16px.
+         */
+        :root {
+            --bg: #0d0d10;
+            --surface: #15151a;
+            --sunken: #1c1c22;
+            --line: #2a2a31;
+            --line-soft: #222228;
+            --ink: #ececf0;
+            --muted: #a8a8b3;
+            --faint: #74747f;
+            --red: #F0381E;
+            --red-soft: #F79283;
+            --red-deep: #8E291A;
+            --radius-s: 10px;
+            --radius-l: 16px;
+            --ease: cubic-bezier(0.16, 1, 0.3, 1);
+            color-scheme: dark;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+        body {
+            margin: 0; background: var(--bg); color: var(--ink);
+            font: 16px/1.6 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+            -webkit-font-smoothing: antialiased; font-feature-settings: 'ss01';
+            overflow-x: hidden;
+        }
+        img { display: block; max-width: 100%; height: auto; }
+        a { color: inherit; text-decoration: none; }
+        code, pre, .mono { font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace; }
+        :focus-visible { outline: 2px solid var(--red-soft); outline-offset: 3px; border-radius: 6px; }
+        .wrap { width: min(1280px, 100% - 48px); margin-inline: auto; }
+        h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -0.03em; line-height: 1.05; font-weight: 620; }
+        p { margin: 0; }
+
+        /* buttons */
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px;
+            border-radius: var(--radius-s); font-weight: 560; font-size: 15px; white-space: nowrap;
+            border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+            transition: transform .2s var(--ease), background-color .2s, border-color .2s;
+        }
+        .btn:hover { border-color: #3a3a43; background: var(--sunken); }
+        .btn:active { transform: translateY(1px) scale(.985); }
+        .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+        .btn-red:hover { background: #ff4a2f; border-color: #ff4a2f; }
+        .btn i { font-size: 18px; }
+
+        /* nav */
+        .nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            background: rgb(13 13 16 / .72); border-bottom: 1px solid transparent; transition: border-color .3s; }
+        .nav.scrolled { border-bottom-color: var(--line-soft); }
+        .nav .wrap { display: flex; align-items: center; gap: 32px; height: 68px; }
+        .nav-logo svg { height: 30px; width: auto; }
+        .nav-links { display: flex; gap: 28px; margin-left: auto; font-size: 14.5px; color: var(--muted); }
+        .nav-links a:hover { color: var(--ink); }
+        .nav-actions { display: flex; gap: 10px; }
+        .nav-actions .btn { height: 38px; padding: 0 14px; font-size: 14px; }
+        @media (max-width: 860px) { .nav-links, .nav-actions .btn-ghost { display: none; } .nav-actions { margin-left: auto; } }
+
+        /* logo colours */
+        .logo-text { fill: var(--ink); }
+        .logo-shade { fill: var(--red-deep); }
+        .logo-main { fill: var(--red); }
+
+        /* hero */
+        .hero { position: relative; isolation: isolate; padding: clamp(40px, 6vh, 72px) 0 0; overflow: clip; }
+        .hero::before { /* warm light from the mark, very low intensity */
+            content: ''; position: absolute; z-index: -2; inset: -10% 0 auto 50%; translate: -50% 0; width: min(1400px, 110vw); aspect-ratio: 1;
+            background: radial-gradient(closest-side, rgb(240 56 30 / .16), rgb(142 41 26 / .07) 45%, transparent 72%);
+        }
+        .hero::after { /* faint grid, fades out towards the edges */
+            content: ''; position: absolute; z-index: -3; inset: 0;
+            background-image: linear-gradient(var(--line-soft) 1px, transparent 1px), linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+            background-size: 64px 64px; opacity: .45;
+            mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 75%);
+        }
+        .hero-copy { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 24px 56px; align-items: end; }
+        .hero-copy .eyebrow { grid-column: 1 / -1; justify-self: start; }
+        .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); padding: 6px 12px 6px 8px;
+            border: 1px solid var(--line); border-radius: 999px; background: rgb(21 21 26 / .7); }
+        .eyebrow img { width: 18px; height: 18px; }
+        .hero h1 { font-size: clamp(2.6rem, 4.9vw, 4.4rem); line-height: 1.02; }
+        .hero h1 em { font-style: normal; color: var(--red); }
+        .hero .lead { max-width: 38ch; font-size: clamp(1.05rem, 1.4vw, 1.22rem); color: var(--muted); line-height: 1.55; }
+        .hero .lead code { color: var(--ink); font-size: .92em; }
+        .hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+
+        /* hero visual: the mark builds itself, then the dashboard rises behind it */
+        .stage { position: relative; margin-top: 48px; aspect-ratio: 16 / 8.4; perspective: 1800px;
+            mask-image: linear-gradient(#000 62%, transparent 98%); -webkit-mask-image: linear-gradient(#000 62%, transparent 98%); }
+        .stage-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s var(--ease);
+            transform: rotateX(calc(var(--ry, 0) * 1deg)) rotateY(calc(var(--rx, 0) * 1deg)); }
+        .shot { position: absolute; border-radius: var(--radius-l); overflow: hidden; border: 1px solid var(--line);
+            background: var(--surface); box-shadow: 0 40px 80px -24px rgb(0 0 0 / .65), 0 0 0 1px rgb(255 255 255 / .02) inset; }
+        .shot-main { left: 12%; top: 6%; width: 76%; transform: translateZ(0); }
+        .shot-side { left: 3%; top: 30%; width: 32%; transform: translateZ(40px); }
+        .shot-trace { right: 3%; top: 48%; width: 40%; transform: translateZ(70px); }
+        .mark { position: absolute; right: 6%; top: -3%; width: 15%; transform: translateZ(90px); filter: drop-shadow(0 24px 40px rgb(142 41 26 / .5)); }
+        .mark polygon { transform-box: fill-box; }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .reveal { opacity: 0; transform: translateY(22px); animation: rise .9s var(--ease) forwards; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+            .shot-main { opacity: 0; animation: shot-in 1.3s var(--ease) .55s forwards; }
+            .shot-side { opacity: 0; animation: side-in 1.2s var(--ease) .85s forwards; }
+            .shot-trace { opacity: 0; animation: trace-in 1.2s var(--ease) 1.1s forwards; }
+            .mark .facet-a { animation: facet-a 1s var(--ease) .15s both; }
+            .mark .facet-b { animation: facet-b 1.1s var(--ease) .35s both; }
+            .mark { animation: hover 7s ease-in-out 2s infinite; }
+        }
+        @keyframes rise { to { opacity: 1; transform: none; } }
+        @keyframes shot-in { from { opacity: 0; transform: translateY(60px) rotateX(14deg); } to { opacity: 1; transform: translateZ(0); } }
+        @keyframes side-in { from { opacity: 0; transform: translate(-40px, 40px) translateZ(40px); } to { opacity: 1; transform: translateZ(40px); } }
+        @keyframes trace-in { from { opacity: 0; transform: translate(40px, 40px) translateZ(70px); } to { opacity: 1; transform: translateZ(70px); } }
+        @keyframes facet-a { from { transform: translateY(60%) scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+        @keyframes facet-b { from { transform: translate(-30%, 50%) scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+        @keyframes hover { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+
+        @media (max-width: 980px) {
+            .hero { min-height: auto; padding-top: 40px; }
+            .hero-copy { grid-template-columns: 1fr; }
+            .stage { perspective: none; aspect-ratio: 4 / 3.4; }
+            .stage-tilt { transform: none !important; }
+            .shot-main { left: 4%; width: 92%; top: 8%; }
+            .shot-side { width: 56%; top: 42%; }
+            .shot-trace { width: 70%; top: 66%; }
+            .mark { width: 26%; }
+        }
+
+        /* stack strip */
+        .stack { position: relative; padding: 8px 0 clamp(64px, 8vw, 96px); text-align: center; }
+        .stack p { color: var(--muted); font-size: 15px; }
+        .stack ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin: 26px auto 0; padding: 0; list-style: none; max-width: 980px; }
+        .stack li { display: grid; place-items: center; width: 72px; height: 72px; border-radius: var(--radius-l);
+            border: 1px solid var(--line); background: var(--surface); transition: border-color .25s, transform .4s var(--ease); }
+        .stack li:hover { border-color: rgb(240 56 30 / .55); transform: translateY(-3px); }
+        .stack img { height: 30px; width: 30px; }
+        @media (max-width: 560px) { .stack li { width: 60px; height: 60px; } .stack img { width: 26px; height: 26px; } }
+
+        /* sections */
+        section.block { padding: clamp(80px, 11vw, 140px) 0; }
+        .stack + section.block { padding-top: clamp(40px, 5vw, 72px); }
+        .block-head { max-width: 760px; margin-bottom: 56px; }
+        .block-head h2 { font-size: clamp(2rem, 3.6vw, 3.1rem); }
+        .block-head p { margin-top: 18px; font-size: 1.1rem; color: var(--muted); max-width: 60ch; }
+
+        /* features bento: 5 items, 5 cells */
+        .bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+        .cell { position: relative; overflow: hidden; border-radius: var(--radius-l); border: 1px solid var(--line); background: var(--surface);
+            display: flex; flex-direction: column; min-height: 300px; }
+        .cell-copy { padding: 26px 28px 0; }
+        .cell h3 { font-size: 1.35rem; letter-spacing: -0.02em; }
+        .cell p { margin-top: 8px; color: var(--muted); font-size: 15.5px; max-width: 48ch; }
+        .cell .media { margin-top: auto; padding: 24px 0 0 28px; }
+        .cell .media img { border-radius: 12px 0 0 0; border: 1px solid var(--line); border-right: 0; border-bottom: 0; }
+        .cell-replay { grid-column: span 4; grid-row: span 2; background: linear-gradient(160deg, #1a1416 0%, var(--surface) 46%); }
+        .cell-replay .media { flex: 1; display: flex; min-height: 0; }
+        .cell-replay .media img { flex: 1; min-height: 0; object-fit: cover; object-position: left top; }
+        .cell-errors { grid-column: span 2; }
+        .cell-errors .media img { object-fit: cover; object-position: left top; height: 170px; width: auto; max-width: none; }
+        .cell-search { grid-column: span 2; }
+        .cell-search .media { padding: 24px 28px 0; }
+        .cell-search .media img { border-radius: 12px 12px 0 0; border-right: 1px solid var(--line); }
+        .cell-sql { grid-column: span 3; }
+        .cell-ops { grid-column: span 3; background: radial-gradient(120% 90% at 100% 100%, rgb(240 56 30 / .2), transparent 60%), var(--surface); }
+        .ops { margin: auto 28px 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .ops span { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius-s);
+            background: rgb(13 13 16 / .55); border: 1px solid var(--line-soft); font-size: 14.5px; color: var(--muted); }
+        .ops i { font-size: 20px; color: var(--red-soft); }
+        @media (max-width: 980px) {
+            .bento { grid-template-columns: 1fr; }
+            .cell-replay, .cell-errors, .cell-search, .cell-sql, .cell-ops { grid-column: auto; grid-row: auto; }
+            .cell-errors .media img { height: auto; width: 100%; }
+        }
+        @media (max-width: 560px) { .ops { grid-template-columns: 1fr; } }
+        .cell { transition: border-color .3s, transform .5s var(--ease); }
+        .cell:hover { border-color: #3a3a43; }
+
+        /* how it links: one story, four moments */
+        .flow { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; counter-reset: none; }
+        .flow::before { content: ''; position: absolute; left: 0; right: 0; top: 23px; height: 2px; background: var(--line); }
+        .flow::after { content: ''; position: absolute; left: 0; top: 23px; height: 2px; width: 100%; background: linear-gradient(90deg, var(--red-deep), var(--red));
+            transform-origin: left; transform: scaleX(var(--progress, 1)); }
+        .flow li { list-style: none; position: relative; padding-right: 32px; }
+        .flow .dot { position: relative; z-index: 1; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%;
+            background: var(--bg); border: 2px solid var(--line); color: var(--faint); font-size: 22px; transition: border-color .4s, color .4s, background-color .4s; }
+        .flow li.on .dot { border-color: var(--red); color: var(--ink); background: #1d1012; }
+        .flow h3 { margin-top: 22px; font-size: 1.15rem; letter-spacing: -0.015em; }
+        .flow p { margin-top: 8px; color: var(--muted); font-size: 15px; }
+        .flow code { font-size: .88em; color: var(--red-soft); }
+        @media (prefers-reduced-motion: no-preference) {
+            .flow::after { transition: transform 1.6s var(--ease); }
+            .flow:not(.played) { --progress: 0; }
+        }
+        @media (max-width: 860px) {
+            .flow { grid-template-columns: 1fr; gap: 34px; padding-left: 0; }
+            .flow::before, .flow::after { left: 23px; right: auto; top: 0; bottom: 0; height: auto; width: 2px; transform-origin: top; transform: scaleY(var(--progress, 1)); }
+            .flow li { display: grid; grid-template-columns: 48px 1fr; column-gap: 20px; padding: 0; }
+            .flow h3 { margin-top: 10px; }
+            .flow p { grid-column: 2; }
+        }
+
+        /* developer workflow: three groups of features next to a sticky intro */
+        .workflow-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 64px; align-items: start; }
+        .workflow-intro { position: sticky; top: 108px; }
+        .workflow-intro h2 { font-size: clamp(2rem, 3.6vw, 3.1rem); }
+        .workflow-intro p { margin-top: 18px; color: var(--muted); font-size: 1.08rem; max-width: 40ch; }
+        .groups { display: grid; gap: 16px; }
+        .group { border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); padding: 28px; }
+        .group:first-child { background: radial-gradient(90% 120% at 0% 0%, rgb(240 56 30 / .12), transparent 55%), var(--surface); }
+        .group > h3 { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; letter-spacing: -0.02em; }
+        .group > h3 i { color: var(--red); font-size: 22px; }
+        .group ul { margin: 22px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; }
+        .group li { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; align-content: start; }
+        .group li > i { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-s);
+            background: var(--sunken); border: 1px solid var(--line-soft); color: var(--red-soft); font-size: 18px; }
+        .group li strong { font-weight: 580; font-size: 15.5px; }
+        .group li p { margin-top: 3px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+        .group code { font-size: .86em; color: var(--red-soft); }
+        @media (max-width: 980px) {
+            .workflow-grid { grid-template-columns: 1fr; gap: 40px; }
+            .workflow-intro { position: static; }
+        }
+        @media (max-width: 640px) { .group ul { grid-template-columns: 1fr; } .group { padding: 22px; } }
+
+        /* privacy manifesto */
+        .manifesto { border-top: 1px solid var(--line-soft); }
+        .manifesto h2 { font-size: clamp(2.4rem, 6.4vw, 5.6rem); line-height: 1.02; max-width: 14ch; }
+        .manifesto h2 span { color: var(--faint); }
+        .facts { margin-top: 64px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+        .facts i { font-size: 26px; color: var(--red); }
+        .facts h3 { margin-top: 14px; font-size: 1.12rem; letter-spacing: -0.015em; }
+        .facts p { margin-top: 6px; color: var(--muted); font-size: 15px; max-width: 36ch; }
+        @media (max-width: 860px) { .facts { grid-template-columns: 1fr; gap: 28px; } }
+
+        /* install */
+        .install { background: linear-gradient(180deg, transparent, #120f11 40%, transparent); }
+        .install-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
+        .install h2 { font-size: clamp(2rem, 3.6vw, 3.1rem); }
+        .install .note { margin-top: 18px; color: var(--muted); font-size: 1.05rem; max-width: 40ch; }
+        .req { margin: 32px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+        .req li { display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 15px; }
+        .req i { color: var(--red-soft); font-size: 18px; }
+        .steps { display: grid; gap: 14px; }
+        .cmd { border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); overflow: hidden; }
+        .cmd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 0 20px; }
+        .cmd-head span { font-size: 14px; color: var(--muted); }
+        .cmd pre { margin: 0; padding: 14px 20px 20px; overflow-x: auto; font-size: 15px; line-height: 1.7; color: var(--ink); }
+        .cmd pre .p { color: var(--red); user-select: none; }
+        .cmd pre .c { color: var(--faint); }
+        .copy { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+            background: var(--sunken); color: var(--muted); font: 500 13px 'Geist', sans-serif; cursor: pointer; transition: color .2s, border-color .2s; }
+        .copy:hover { color: var(--ink); border-color: #3a3a43; }
+        .copy.done { color: var(--red-soft); border-color: var(--red-deep); }
+        details.pre-release { border: 1px dashed var(--line); border-radius: var(--radius-l); padding: 16px 20px; color: var(--muted); font-size: 15px; }
+        details.pre-release summary { cursor: pointer; color: var(--ink); }
+        details.pre-release pre { margin: 14px 0 4px; font-size: 14px; overflow-x: auto; color: var(--ink); }
+        @media (max-width: 980px) { .install-grid { grid-template-columns: 1fr; gap: 40px; } }
+
+        /* footer */
+        footer { border-top: 1px solid var(--line-soft); padding: 96px 0 40px; position: relative; overflow: clip; }
+        .footer-top { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 48px; }
+        .footer-top .pitch p { color: var(--muted); max-width: 34ch; margin-top: 14px; }
+        .footer-top .pitch .btn { margin-top: 26px; }
+        .footer-top h4 { margin: 0 0 16px; font-size: 14px; font-weight: 560; color: var(--ink); }
+        .footer-top ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--muted); font-size: 15px; }
+        .footer-top a:hover { color: var(--ink); }
+        .wordmark { margin-top: 96px; }
+        .wordmark svg { width: 100%; height: auto; }
+        .wordmark .logo-text { fill: #26262d; }
+        .footer-bottom { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; color: var(--faint); font-size: 13.5px; }
+        @media (max-width: 860px) { .footer-top { grid-template-columns: 1fr 1fr; } .footer-top .pitch { grid-column: 1 / -1; } }
+
+        /* scroll reveal for sections below the fold */
+        @media (prefers-reduced-motion: no-preference) {
+            .in-view { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease), transform .9s var(--ease); transition-delay: calc(var(--i, 0) * 80ms); }
+            .in-view.seen { opacity: 1; transform: none; }
+        }
+    </style>
+</head>
+<body>
+<header class="nav" id="top">
+    <div class="wrap">
+        <a href="#top" class="nav-logo" aria-label="Laracheck home">
+            <svg viewBox="0 0 422.21 90.47" role="img" aria-label="Laracheck"><polygon points="12,32.37 43.52,50.6 43.52,78.47 12,60.25" class="logo-shade"/><polygon points="43.52,50.6 110.42,12 110.42,39.88 43.52,78.47" class="logo-main"/><use href="#wordmark-text" class="logo-text"/></svg>
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+            <a href="#features">Features</a>
+            <a href="#how">How it links</a>
+            <a href="#workflow">Workflow</a>
+            <a href="#privacy">Privacy</a>
+            <a href="#install">Install</a>
+        </nav>
+        <div class="nav-actions">
+            <a class="btn btn-ghost" href="https://github.com/kubastanclik/Laracheck"><i class="ph ph-github-logo" aria-hidden="true"></i>GitHub</a>
+            <a class="btn btn-red" href="#install">Install</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap">
+            <div class="hero-copy">
+                <span class="eyebrow reveal" style="--i:0"><img src="https://cdn.simpleicons.org/laravel/F0381E" alt="">For Laravel 11, 12 and 13</span>
+                <h1 id="hero-title" class="reveal" style="--i:1">Errors and replays, <em>inside your Laravel&nbsp;app.</em></h1>
+                <div class="reveal" style="--i:2">
+                    <p class="lead">Exceptions, slow requests, SQL and session replays from one Composer package. No servers, no API keys, data in your database.</p>
+                    <div class="hero-ctas">
+                        <a class="btn btn-red" href="#install">Install <i class="ph ph-arrow-down" aria-hidden="true"></i></a>
+                        <a class="btn" href="https://github.com/kubastanclik/Laracheck"><i class="ph ph-github-logo" aria-hidden="true"></i>View on GitHub</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stage" data-tilt aria-hidden="true">
+                <div class="stage-tilt">
+                    <div class="shot shot-main"><img src="assets/overview.webp" width="1600" height="1000" alt="" fetchpriority="high"></div>
+                    <div class="shot shot-side"><img src="assets/command-palette.webp" width="1000" height="837" alt=""></div>
+                    <div class="shot shot-trace"><img src="assets/stack-trace.webp" width="1400" height="360" alt=""></div>
+                    <svg class="mark" viewBox="0 0 64 64">
+                        <polygon class="facet-a" points="4.02,24.38 21.94,34.74 21.94,50.59 4.02,40.23" fill="#8E291A"/>
+                        <polygon class="facet-b" points="21.94,34.74 59.98,12.8 59.98,28.65 21.94,50.59" fill="#F0381E"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="stack">
+        <div class="wrap">
+            <p>Runs where your Laravel app already runs</p>
+            <ul>
+                <li><img src="https://cdn.simpleicons.org/laravel/ececf0" alt="Laravel" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/php/ececf0" alt="PHP" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/mysql/ececf0" alt="MySQL" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/mariadb/ececf0" alt="MariaDB" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/postgresql/ececf0" alt="PostgreSQL" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/sqlite/ececf0" alt="SQLite" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/livewire/ececf0" alt="Livewire" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/inertia/ececf0" alt="Inertia" width="30" height="30"></li>
+                <li><img src="https://cdn.simpleicons.org/vite/ececf0" alt="Vite" width="30" height="30"></li>
+            </ul>
+        </div>
+    </div>
+
+    <section class="block" id="features" aria-labelledby="features-title">
+        <div class="wrap">
+            <div class="block-head in-view">
+                <h2 id="features-title">Everything that broke, and why it was slow.</h2>
+                <p>PHP exceptions, JavaScript errors, requests, SQL, queues, cron and mail land in one dashboard. Nothing to configure.</p>
+            </div>
+            <div class="bento">
+                <article class="cell cell-replay in-view">
+                    <div class="cell-copy">
+                        <h3>Watch what the user did before it broke</h3>
+                        <p>Session replays sit on one timeline with page views, server requests and errors. Click an error and the recording jumps to that second.</p>
+                    </div>
+                    <div class="media"><img src="assets/session-replay.webp" width="1600" height="1000" alt="Session replay with a timeline of page views, a 500 request, a PHP exception and two JavaScript errors" loading="lazy"></div>
+                </article>
+                <article class="cell cell-errors in-view" style="--i:1">
+                    <div class="cell-copy">
+                        <h3>Errors with the line that threw them</h3>
+                        <p>Grouped issues, highlighted source, breadcrumbs and regressions.</p>
+                    </div>
+                    <div class="media"><img src="assets/stack-trace.webp" width="1400" height="360" alt="Stack trace with syntax highlighted PHP and the failing line marked" loading="lazy"></div>
+                </article>
+                <article class="cell cell-search in-view" style="--i:2">
+                    <div class="cell-copy">
+                        <h3>Find anything with ⌘K</h3>
+                        <p>Issues, sessions, routes, queries and jobs. Paste a trace ID to jump straight to it.</p>
+                    </div>
+                    <div class="media"><img src="assets/command-palette.webp" width="1000" height="837" alt="Command palette searching sessions and requests" loading="lazy"></div>
+                </article>
+                <article class="cell cell-sql in-view">
+                    <div class="cell-copy">
+                        <h3>N+1 and slow queries, spotted for you</h3>
+                        <p>Every statement grouped without its values, with the file and line that ran it.</p>
+                    </div>
+                    <div class="media"><img src="assets/sql-queries.webp" width="1600" height="1000" alt="SQL queries page with N+1 suspects, slow queries and all queries" loading="lazy"></div>
+                </article>
+                <article class="cell cell-ops in-view" style="--i:1">
+                    <div class="cell-copy">
+                        <h3>Queues, cron, mail and alerts</h3>
+                        <p>Failed jobs, cron runs that never happened and slow endpoints reach you where you already are.</p>
+                    </div>
+                    <div class="ops">
+                        <span><i class="ph ph-stack" aria-hidden="true"></i>Queues and jobs</span>
+                        <span><i class="ph ph-clock-countdown" aria-hidden="true"></i>Scheduled tasks</span>
+                        <span><i class="ph ph-envelope-simple" aria-hidden="true"></i>Mail and notifications</span>
+                        <span><i class="ph ph-globe-simple" aria-hidden="true"></i>Outgoing HTTP</span>
+                        <span><i class="ph ph-slack-logo" aria-hidden="true"></i>Slack alerts</span>
+                        <span><i class="ph ph-discord-logo" aria-hidden="true"></i>Discord and webhooks</span>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="block" id="how" aria-labelledby="how-title">
+        <div class="wrap">
+            <div class="block-head in-view">
+                <h2 id="how-title">One session, from the click to the stack trace.</h2>
+                <p>The browser and the server share a session ID, so a broken checkout reads as one story instead of three tools.</p>
+            </div>
+            <ol class="flow" data-flow>
+                <li><span class="dot"><i class="ph ph-cursor-click" aria-hidden="true"></i></span><h3>A visitor clicks Add to cart</h3><p>The browser SDK records the page and every click, with form inputs masked.</p></li>
+                <li><span class="dot"><i class="ph ph-arrows-left-right" aria-hidden="true"></i></span><h3>The request carries the session</h3><p>Same-origin <code>fetch</code> and XHR send <code>X-Laracheck-Session</code>. The response answers with its trace ID.</p></li>
+                <li><span class="dot"><i class="ph ph-warning-octagon" aria-hidden="true"></i></span><h3>Laravel throws</h3><p>The exception, its SQL and HTTP calls are stored under that trace and that session.</p></li>
+                <li><span class="dot"><i class="ph ph-play" aria-hidden="true"></i></span><h3>You press play</h3><p>The replay opens at the moment of the error, with the request and both errors next to it.</p></li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="block" id="workflow" aria-labelledby="workflow-title">
+        <div class="wrap workflow-grid">
+            <div class="workflow-intro in-view">
+                <h2 id="workflow-title">Built for the day after the error.</h2>
+                <p>Finding the bug is half the job. Laracheck also helps you open the right file, ship the fix and know it stayed fixed.</p>
+            </div>
+            <div class="groups">
+                <article class="group in-view">
+                    <h3><i class="ph ph-wrench" aria-hidden="true"></i>Fix it faster</h3>
+                    <ul>
+                        <li><i class="ph ph-code" aria-hidden="true"></i><strong>Open in your editor</strong><p>Every stack frame and slow query opens the file at its line in PhpStorm, VS Code, Cursor or Zed.</p></li>
+                        <li><i class="ph ph-map-trifold" aria-hidden="true"></i><strong>Source maps</strong><p>JavaScript errors point at your original files and functions, not the minified bundle.</p></li>
+                        <li><i class="ph ph-list-magnifying-glass" aria-hidden="true"></i><strong>Logs next to the error</strong><p>Your <code>Log::</code> messages sit in the same trace as the request and the exception.</p></li>
+                        <li><i class="ph ph-user-circle-check" aria-hidden="true"></i><strong>Assign and discuss</strong><p>Owners, comments, snooze for a day or 100 events, and a prefilled GitHub issue.</p></li>
+                    </ul>
+                </article>
+                <article class="group in-view" style="--i:1">
+                    <h3><i class="ph ph-rocket-launch" aria-hidden="true"></i>Ship with confidence</h3>
+                    <ul>
+                        <li><i class="ph ph-tag" aria-hidden="true"></i><strong>Releases and deploys</strong><p>Deploy markers on every chart, new issues per release, p95 and 5xx before and after.</p></li>
+                        <li><i class="ph ph-check-circle" aria-hidden="true"></i><strong>Resolve in next release</strong><p>Servers still running the old code stay quiet. A newer release throwing it reopens the issue.</p></li>
+                        <li><i class="ph ph-gauge" aria-hidden="true"></i><strong>Core Web Vitals</strong><p>LCP, INP and CLS from real visits, per page and per device.</p></li>
+                        <li><i class="ph ph-arrow-circle-up" aria-hidden="true"></i><strong>Updates in one command</strong><p>The dashboard shows new laracheck versions with their notes. <code>laracheck:update</code> installs them.</p></li>
+                    </ul>
+                </article>
+                <article class="group in-view" style="--i:2">
+                    <h3><i class="ph ph-bell-ringing" aria-hidden="true"></i>Hear about it first</h3>
+                    <ul>
+                        <li><i class="ph ph-funnel" aria-hidden="true"></i><strong>Alerts with filters</strong><p>Slow queries on one table, N+1, 5xx rate, frontend-only errors, log messages or Web Vitals.</p></li>
+                        <li><i class="ph ph-clock-countdown" aria-hidden="true"></i><strong>Cron that never ran</strong><p>Missed scheduled runs are flagged, and so is a scheduler that stopped altogether.</p></li>
+                        <li><i class="ph ph-envelope-open" aria-hidden="true"></i><strong>Weekly digest</strong><p>Errors, regressions and slow endpoints, compared with the week before.</p></li>
+                        <li><i class="ph ph-chat-circle-dots" aria-hidden="true"></i><strong>Where your team is</strong><p>E-mail, Slack, Discord or any webhook, with a pause after each alert.</p></li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="block manifesto" id="privacy" aria-labelledby="privacy-title">
+        <div class="wrap">
+            <h2 id="privacy-title" class="in-view">Your data stays in <span>your</span> database.</h2>
+            <div class="facts">
+                <div class="in-view"><i class="ph ph-database" aria-hidden="true"></i><h3>No third-party servers</h3><p>Events go to <code class="mono">laracheck_*</code> tables on your connection: MySQL, MariaDB, PostgreSQL or SQLite.</p></div>
+                <div class="in-view" style="--i:1"><i class="ph ph-eye-slash" aria-hidden="true"></i><h3>Private by default</h3><p>Inputs are never recorded. SQL values, cookies, tokens and passwords never leave the request.</p></div>
+                <div class="in-view" style="--i:2"><i class="ph ph-broom" aria-hidden="true"></i><h3>Pruned every night</h3><p>Raw events expire after 14 days, or whatever you set. Grouped issues stay.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="block install" id="install" aria-labelledby="install-title">
+        <div class="wrap install-grid">
+            <div class="in-view">
+                <h2 id="install-title">Two commands. Then open <span class="mono" style="color:var(--red-soft)">/laracheck</span>.</h2>
+                <p class="note">Locally the dashboard is open right away. In production, list your team in <code class="mono">LARACHECK_ALLOWED_EMAILS</code> or define a <code class="mono">viewLaracheck</code> gate.</p>
+                <ul class="req">
+                    <li><i class="ph ph-check-circle" aria-hidden="true"></i>PHP 8.2 or newer</li>
+                    <li><i class="ph ph-check-circle" aria-hidden="true"></i>Laravel 11, 12 or 13</li>
+                    <li><i class="ph ph-check-circle" aria-hidden="true"></i>No Node, no Docker, no extra services</li>
+                </ul>
+            </div>
+            <div class="steps">
+                <div class="cmd in-view">
+                    <div class="cmd-head"><span>Require the package</span><button class="copy" type="button" data-copy="composer require phpguard/laracheck"><i class="ph ph-copy" aria-hidden="true"></i>Copy</button></div>
+                    <pre><span class="p">$ </span>composer require phpguard/laracheck</pre>
+                </div>
+                <div class="cmd in-view" style="--i:1">
+                    <div class="cmd-head"><span>Create the tables</span><button class="copy" type="button" data-copy="php artisan laracheck:install"><i class="ph ph-copy" aria-hidden="true"></i>Copy</button></div>
+                    <pre><span class="p">$ </span>php artisan laracheck:install
+<span class="c"># optional: store a test exception to see it working</span>
+<span class="p">$ </span>php artisan laracheck:test</pre>
+                </div>
+                <div class="cmd in-view" style="--i:2">
+                    <div class="cmd-head"><span>Later: mark deploys, stay up to date</span><button class="copy" type="button" data-copy="php artisan laracheck:deploy"><i class="ph ph-copy" aria-hidden="true"></i>Copy</button></div>
+                    <pre><span class="p">$ </span>php artisan laracheck:deploy  <span class="c"># after each deploy</span>
+<span class="p">$ </span>php artisan laracheck:update  <span class="c"># new laracheck version</span></pre>
+                </div>
+                <details class="pre-release in-view" style="--i:3">
+                    <summary>Not on Packagist yet? Install from GitHub</summary>
+                    <pre>composer config repositories.laracheck vcs https://github.com/kubastanclik/Laracheck.git
+composer require phpguard/laracheck:dev-main</pre>
+                </details>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <div class="wrap">
+        <div class="footer-top">
+            <div class="pitch">
+                <h3 style="font-size:1.6rem">Monitoring you install, not subscribe to.</h3>
+                <p>Error tracking, performance and session replay for Laravel. Open source under the MIT license.</p>
+                <a class="btn btn-red" href="#install">Install</a>
+            </div>
+            <div>
+                <h4>Product</h4>
+                <ul>
+                    <li><a href="#features">Error tracking</a></li>
+                    <li><a href="#how">Session replay</a></li>
+                    <li><a href="#features">SQL and N+1</a></li>
+                    <li><a href="#workflow">Releases and deploys</a></li>
+                    <li><a href="#workflow">Core Web Vitals</a></li>
+                    <li><a href="#workflow">Alerts</a></li>
+                    <li><a href="#privacy">Privacy</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Project</h4>
+                <ul>
+                    <li><a href="https://github.com/kubastanclik/Laracheck">GitHub repository</a></li>
+                    <li><a href="https://github.com/kubastanclik/Laracheck#readme">Documentation</a></li>
+                    <li><a href="https://github.com/kubastanclik/Laracheck/issues">Report a bug</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Works with</h4>
+                <ul>
+                    <li>Laravel 11, 12, 13</li>
+                    <li>PHP 8.2+</li>
+                    <li>MySQL, MariaDB</li>
+                    <li>PostgreSQL, SQLite</li>
+                </ul>
+            </div>
+        </div>
+        <div class="wordmark" aria-hidden="true">
+            <svg viewBox="0 0 422.21 90.47"><polygon points="12,32.37 43.52,50.6 43.52,78.47 12,60.25" class="logo-shade"/><polygon points="43.52,50.6 110.42,12 110.42,39.88 43.52,78.47" class="logo-main"/><use href="#wordmark-text" class="logo-text"/></svg>
+        </div>
+        <div class="footer-bottom">
+            <span>© 2026 Laracheck. MIT license.</span>
+            <span>Laravel is a trademark of Taylor Otwell. Laracheck is not affiliated with Laravel.</span>
+        </div>
+    </div>
+</footer>
+
+<!-- the wordmark letters from logos/logo_white.svg, shared by the nav and the footer -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <path id="wordmark-text" d="M134.93 67.37V24.17H142.73V67.37ZM138.65 67.37V61.19H163.97V67.37ZM186.41 67.37Q186.11 66.17 185.96 64.73Q185.81 63.29 185.81 61.25H185.57V46.73Q185.57 44.33 184.22 43.1Q182.87 41.87 180.11 41.87Q177.41 41.87 175.82 42.86Q174.23 43.85 173.87 45.71H166.61Q167.09 41.45 170.69 38.81Q174.29 36.17 180.35 36.17Q186.65 36.17 189.89 39.02Q193.13 41.87 193.13 47.39V61.25Q193.13 62.69 193.34 64.19Q193.55 65.69 193.97 67.37ZM175.79 67.97Q171.17 67.97 168.44 65.66Q165.71 63.35 165.71 59.45Q165.71 55.25 168.77 52.79Q171.83 50.33 177.41 49.49L186.95 48.05V52.85L178.67 54.11Q175.97 54.53 174.62 55.61Q173.27 56.69 173.27 58.61Q173.27 60.35 174.53 61.28Q175.79 62.21 178.01 62.21Q181.25 62.21 183.41 60.59Q185.57 58.97 185.57 56.63L186.41 61.25Q185.21 64.55 182.48 66.26Q179.75 67.97 175.79 67.97ZM199.01 67.37V36.77H206.39V44.15H206.57V67.37ZM206.57 51.41 205.79 44.15Q206.87 40.25 209.45 38.21Q212.03 36.17 215.63 36.17Q216.89 36.17 217.43 36.41V43.55Q217.13 43.43 216.59 43.4Q216.05 43.37 215.27 43.37Q210.89 43.37 208.73 45.29Q206.57 47.21 206.57 51.41ZM238.61 67.37Q238.31 66.17 238.16 64.73Q238.01 63.29 238.01 61.25H237.77V46.73Q237.77 44.33 236.42 43.1Q235.07 41.87 232.31 41.87Q229.61 41.87 228.02 42.86Q226.43 43.85 226.07 45.71H218.81Q219.29 41.45 222.89 38.81Q226.49 36.17 232.55 36.17Q238.85 36.17 242.09 39.02Q245.33 41.87 245.33 47.39V61.25Q245.33 62.69 245.54 64.19Q245.75 65.69 246.17 67.37ZM227.99 67.97Q223.37 67.97 220.64 65.66Q217.91 63.35 217.91 59.45Q217.91 55.25 220.97 52.79Q224.03 50.33 229.61 49.49L239.15 48.05V52.85L230.87 54.11Q228.17 54.53 226.82 55.61Q225.47 56.69 225.47 58.61Q225.47 60.35 226.73 61.28Q227.99 62.21 230.21 62.21Q233.45 62.21 235.61 60.59Q237.77 58.97 237.77 56.63L238.61 61.25Q237.41 64.55 234.68 66.26Q231.95 67.97 227.99 67.97ZM263.99 67.97Q259.37 67.97 255.86 65.93Q252.35 63.89 250.34 60.26Q248.33 56.63 248.33 52.01Q248.33 47.39 250.34 43.82Q252.35 40.25 255.86 38.21Q259.37 36.17 263.99 36.17Q267.77 36.17 270.83 37.58Q273.89 38.99 275.87 41.54Q277.85 44.09 278.39 47.45H271.13Q270.47 44.99 268.61 43.61Q266.75 42.23 264.11 42.23Q261.65 42.23 259.88 43.43Q258.11 44.63 257.15 46.85Q256.19 49.07 256.19 52.01Q256.19 55.01 257.15 57.23Q258.11 59.45 259.91 60.68Q261.71 61.91 264.11 61.91Q266.75 61.91 268.61 60.53Q270.47 59.15 271.13 56.69H278.39Q277.85 60.05 275.84 62.6Q273.83 65.15 270.8 66.56Q267.77 67.97 263.99 67.97ZM282.05 67.37V24.17H289.61V67.37ZM303.53 67.37V48.05Q303.53 45.23 302.09 43.79Q300.65 42.35 297.89 42.35Q295.49 42.35 293.6 43.43Q291.71 44.51 290.66 46.43Q289.61 48.35 289.61 50.87L288.83 43.55Q290.39 40.19 293.39 38.18Q296.39 36.17 300.59 36.17Q305.57 36.17 308.36 38.99Q311.15 41.81 311.15 46.49V67.37ZM330.71 67.97Q325.85 67.97 322.22 65.93Q318.59 63.89 316.58 60.29Q314.57 56.69 314.57 52.01Q314.57 47.33 316.58 43.76Q318.59 40.19 322.19 38.18Q325.79 36.17 330.59 36.17Q335.15 36.17 338.51 38.06Q341.87 39.95 343.73 43.37Q345.59 46.79 345.59 51.35Q345.59 52.19 345.53 52.91Q345.47 53.63 345.35 54.35H319.25V49.07H339.53L337.97 50.51Q337.97 46.19 335.99 44.03Q334.01 41.87 330.47 41.87Q326.63 41.87 324.38 44.51Q322.13 47.15 322.13 52.13Q322.13 57.05 324.38 59.66Q326.63 62.27 330.77 62.27Q333.17 62.27 334.97 61.37Q336.77 60.47 337.61 58.61H344.75Q343.25 62.93 339.68 65.45Q336.11 67.97 330.71 67.97ZM363.11 67.97Q358.49 67.97 354.98 65.93Q351.47 63.89 349.46 60.26Q347.45 56.63 347.45 52.01Q347.45 47.39 349.46 43.82Q351.47 40.25 354.98 38.21Q358.49 36.17 363.11 36.17Q366.89 36.17 369.95 37.58Q373.01 38.99 374.99 41.54Q376.97 44.09 377.51 47.45H370.25Q369.59 44.99 367.73 43.61Q365.87 42.23 363.23 42.23Q360.77 42.23 359 43.43Q357.23 44.63 356.27 46.85Q355.31 49.07 355.31 52.01Q355.31 55.01 356.27 57.23Q357.23 59.45 359.03 60.68Q360.83 61.91 363.23 61.91Q365.87 61.91 367.73 60.53Q369.59 59.15 370.25 56.69H377.51Q376.97 60.05 374.96 62.6Q372.95 65.15 369.92 66.56Q366.89 67.97 363.11 67.97ZM381.17 67.37V23.75H388.73V67.37ZM400.91 67.37 386.99 51.47 400.49 36.77H409.61L394.01 52.85L394.43 50.03L410.21 67.37Z"/>
+    </defs>
+</svg>
+
+<script>
+    // nav border once the page scrolls (IntersectionObserver on the hero top: no scroll listeners)
+    const nav = document.querySelector('.nav');
+    new IntersectionObserver(([e]) => nav.classList.toggle('scrolled', !e.isIntersecting), { rootMargin: '-69px 0px 0px 0px' })
+        .observe(document.querySelector('.hero'));
+
+    // sections fade in once; the flow line draws and lights its steps in order
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('seen');
+        seen.unobserve(e.target);
+    }), { threshold: 0.15 });
+    document.querySelectorAll('.in-view').forEach((el) => seen.observe(el));
+
+    const flow = document.querySelector('[data-flow]');
+    new IntersectionObserver(([e], obs) => {
+        if (!e.isIntersecting) return;
+        flow.classList.add('played');
+        flow.querySelectorAll('li').forEach((li, i) => setTimeout(() => li.classList.add('on'), reduce ? 0 : 250 + i * 380));
+        obs.disconnect();
+    }, { threshold: 0.4 }).observe(flow);
+
+    // hero: the screenshots follow the pointer a little (desktop, motion allowed)
+    const stage = document.querySelector('[data-tilt]');
+    if (!reduce && matchMedia('(pointer: fine) and (min-width: 981px)').matches) {
+        let frame = 0;
+        document.querySelector('.hero').addEventListener('pointermove', (e) => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                const r = stage.getBoundingClientRect();
+                stage.style.setProperty('--rx', (((e.clientX - r.left) / r.width - 0.5) * 10).toFixed(2));
+                stage.style.setProperty('--ry', ((0.5 - (e.clientY - r.top) / r.height) * 7).toFixed(2));
+            });
+        });
+        document.querySelector('.hero').addEventListener('pointerleave', () => { stage.style.setProperty('--rx', 0); stage.style.setProperty('--ry', 0); });
+    }
+
+    // copy buttons
+    document.querySelectorAll('[data-copy]').forEach((btn) => btn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(btn.dataset.copy); } catch (e) { return; }
+        const label = btn.lastChild;
+        btn.classList.add('done');
+        label.textContent = 'Copied';
+        setTimeout(() => { btn.classList.remove('done'); label.textContent = 'Copy'; }, 1600);
+    }));
+</script>
+</body>
+</html>
