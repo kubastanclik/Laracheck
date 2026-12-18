@@ -4,7 +4,7 @@ namespace Phpguard\Laracheck\Http\Controllers;
 
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -49,23 +49,37 @@ class SessionController extends Controller
         ]);
     }
 
-    /** All recorded browser events of the session as one JSON array, in recording order. */
-    public function replay(string $id): Response
+    /**
+     * All recorded browser events of the session as one JSON array, in recording order. Streamed one
+     * chunk at a time: a long recording never has to fit in PHP's memory at once.
+     */
+    public function replay(string $id): StreamedResponse
     {
         abort_unless(Str::isUuid($id), 404);
 
-        $parts = [];
-        foreach (Db::table('browser_replay_chunks')->where('session_id', strtolower($id))
-            ->orderBy('started_at')->orderBy('seq')->orderBy('id')->cursor() as $chunk) {
-            $json = gzdecode(base64_decode($chunk->payload));
-            if (is_string($json) && strlen($json) > 2) {
-                $parts[] = substr($json, 1, -1); // each chunk is a JSON array: join their contents
-            }
-        }
+        // ids only: with buffered MySQL queries even a cursor would load every payload up front
+        $chunks = Db::table('browser_replay_chunks')->where('session_id', strtolower($id))
+            ->orderBy('started_at')->orderBy('seq')->orderBy('id')->pluck('id');
 
-        return response('['.implode(',', $parts).']', 200, [
+        return response()->stream(function () use ($chunks) {
+            echo '[';
+            $first = true;
+            foreach ($chunks as $chunkId) {
+                $payload = Db::table('browser_replay_chunks')->where('id', $chunkId)->value('payload');
+                $json = is_string($payload) ? gzdecode(base64_decode($payload)) : false;
+                unset($payload);
+                if (is_string($json) && strlen($json) > 2) {
+                    echo $first ? '' : ',', substr($json, 1, -1); // each chunk is a JSON array: join their contents
+                    $first = false;
+                }
+                unset($json);
+                flush();
+            }
+            echo ']';
+        }, 200, [
             'Content-Type' => 'application/json',
             'Cache-Control' => 'private, max-age=60',
+            'X-Accel-Buffering' => 'no',
         ]);
     }
 

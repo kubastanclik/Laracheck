@@ -152,6 +152,9 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
     var size = body.size || body.length || 0;
     return nativeFetch(url, {
       method: 'POST', body: body, credentials: 'omit', keepalive: size < 60000, headers: { 'Content-Type': 'text/plain' },
+    }).then(function (res) {
+      // the server keeps at most browser.replay.max_session_mb of recording per session
+      if (res.headers.get('X-Laracheck-Replay') === 'stop') stopRecording();
     }).catch(function () {});
   }
 
@@ -367,7 +370,18 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
   // ---- session replay (rrweb, loaded only for sessions that record) -------------------------------
 
   var recording = false;
+  var stopRrweb = null;
   var buffers = [[]]; // buffer mode: events since the last two checkouts (30–60 s)
+
+  function stopRecording() {
+    if (session.mode === 'off') return;
+    session.mode = 'off'; // also for the next pages of this session
+    save();
+    if (stopRrweb) { try { stopRrweb(); } catch (e) { /* already stopped */ } }
+    stopRrweb = null;
+    replayQueue = [];
+    buffers = [[]];
+  }
 
   function keepReplayForError() {
     if (session.mode !== 'buffer') return;
@@ -383,8 +397,9 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
     var rrweb = window.__laracheckRrweb;
     if (!rrweb || recording) return;
     recording = true;
-    rrweb.record({
+    stopRrweb = rrweb.record({
       emit: function (event, isCheckout) {
+        if (session.mode === 'off') return;
         if (session.mode === 'session') {
           replayQueue.push(event);
           if (event.type === 2) schedule(300); // full snapshot: send it early, it is what playback needs

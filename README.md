@@ -112,6 +112,7 @@ Everything works without configuration. The settings changed most often, in `.en
 | `LARACHECK_REPLAY_SAMPLE_RATE` | `0.1` | Share of sessions recorded in full. |
 | `LARACHECK_REPLAY_ERROR_SAMPLE_RATE` | `1.0` | Share of the other sessions that keep the last minute before a JavaScript error. |
 | `LARACHECK_REPLAY_MASK_TEXT` | `false` | Hide all page text in recordings. |
+| `LARACHECK_REPLAY_MAX_SESSION_MB` | `25` | A session's recording stops at this size, so a tab left open for hours cannot fill the database. |
 | `LARACHECK_SOURCEMAPS_PATH` | `public/` | Folder with your `.map` files (same layout as `public/`), when you keep maps off the web server. In Vite, set `build.sourcemap: 'hidden'`. |
 | `LARACHECK_EDITOR` | – | Default editor for file links (`phpstorm`, `vscode`, `cursor`, `zed`…). Everyone can change it for themselves in Settings. |
 | `LARACHECK_LOG_LEVEL` | `info` | Lowest log level stored (`LARACHECK_LOGS=false` turns logs off). |
@@ -152,8 +153,6 @@ $store = Laracheck::fake();
 - One app, one dashboard. There is no view across several apps.
 
 ## Development
-
-**Quick live preview:** `scripts/demo.sh` sets up a fresh Laravel app next to the repository (`../laracheck-demo`) with laracheck linked to this folder. It adds example routes (errors, N+1, a slow endpoint, HTTP, mail, jobs, cron) and a `/demo/shop` page with JavaScript errors to click (every session is recorded), generates traffic and opens the dashboard. Running it again only adds more traffic. Another folder or port: `scripts/demo.sh ~/demo 8010`.
 
 The dashboard is Blade views with Tailwind CSS v4, compiled to `resources/dist/laracheck.css` (together with the Geist fonts). The scripts (`resources/js`: the browser SDK, the rrweb recorder and player, the dashboard script) are bundled by esbuild into `resources/dist`. The built files are committed, so apps installing the package don't need Node. After changing views, `resources/css` or `resources/js`:
 

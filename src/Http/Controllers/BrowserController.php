@@ -61,7 +61,7 @@ class BrowserController extends Controller
         }
 
         try {
-            $ingest->ingest($payload, $request->userAgent(), $request->ip());
+            $result = $ingest->ingest($payload, $request->userAgent(), $request->ip());
         } catch (\InvalidArgumentException) {
             return response('', 422);
         } catch (\Throwable $e) {
@@ -70,7 +70,8 @@ class BrowserController extends Controller
             return response('', 503);
         }
 
-        return response()->noContent();
+        // tells the browser SDK to stop recording this session (it reached its size limit)
+        return response()->noContent()->withHeaders($result['replay_stopped'] ? ['X-Laracheck-Replay' => 'stop'] : []);
     }
 
     public static function url(string $file): string

@@ -28,8 +28,17 @@ class BrowserIngest
 
     public function __construct(private IssueRecorder $issues, private SourceMaps $sourceMaps) {}
 
-    /** @throws \InvalidArgumentException for payloads that are not ours */
-    public function ingest(array $payload, ?string $userAgent, ?string $ip): void
+    /** Set during ingest when the session's recording reached browser.replay.max_session_mb. */
+    private bool $replayFull = false;
+
+    private int $replayBytes = 0;
+
+    /**
+     * @return array{replay_stopped: bool} the SDK stops recording when told the session is full
+     *
+     * @throws \InvalidArgumentException for payloads that are not ours
+     */
+    public function ingest(array $payload, ?string $userAgent, ?string $ip): array
     {
         $session = is_array($payload['session'] ?? null) ? $payload['session'] : [];
         $id = $session['id'] ?? null;
@@ -43,6 +52,8 @@ class BrowserIngest
         $events = array_slice(array_values(array_filter((array) ($payload['events'] ?? []), 'is_array')), 0, self::MAX_EVENTS);
 
         $this->touchSession($id, $session, $userAgent, $ip, $skew);
+        $this->replayBytes = (int) Db::table('browser_sessions')->where('id', $id)->value('replay_bytes');
+        $this->replayFull = false;
 
         $counts = ['page_views' => 0, 'errors_count' => 0, 'replay_bytes' => 0];
         $hasReplay = false;
@@ -75,6 +86,8 @@ class BrowserIngest
             $extra['has_replay'] = true;
         }
         Db::table('browser_sessions')->where('id', $id)->incrementEach($counts, $extra);
+
+        return ['replay_stopped' => $this->replayFull];
     }
 
     /**
@@ -223,6 +236,14 @@ class BrowserIngest
             return 0;
         }
 
+        // one session's recording is capped: a tab left open overnight must not fill the database
+        $limit = (int) round(max(0.0, (float) config('laracheck.browser.replay.max_session_mb', 25)) * 1024 * 1024);
+        if ($this->replayBytes >= $limit) {
+            $this->replayFull = true;
+
+            return 0;
+        }
+
         $json = json_encode($events, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         $timestamps = array_column($events, 'timestamp');
 
@@ -236,6 +257,9 @@ class BrowserIngest
             'payload' => base64_encode(gzencode($json, 6)),
             'occurred_at' => self::time((int) floor(microtime(true) * 1000)),
         ]);
+
+        $this->replayBytes += strlen($json);
+        $this->replayFull = $this->replayBytes >= $limit;
 
         return strlen($json);
     }

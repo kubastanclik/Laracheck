@@ -7,6 +7,10 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 
 ## [Unreleased]
 
+### Fixed
+- Playing a long session replay no longer runs out of PHP memory: the recording is streamed chunk by chunk.
+- A session's recording stops at `LARACHECK_REPLAY_MAX_SESSION_MB` (25 MB by default); the browser SDK is told to stop.
+
 ### Added
 - Update checks: the dashboard announces new versions with their release notes, `php artisan laracheck:update`.
 - "Open in editor" links on stack frames and query locations (PhpStorm, VS Code, Cursor, Zed...), set per browser.

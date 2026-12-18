@@ -231,6 +231,38 @@ class BrowserTest extends TestCase
         $this->assertSame([1000, 1001, 2000], array_column($events, 'timestamp'));
     }
 
+    public function test_the_replay_is_streamed_chunk_by_chunk(): void
+    {
+        foreach ([2, 0, 1] as $seq) {
+            $this->postJson('/laracheck/ingest', $this->payload([['type' => 'replay', 'seq' => $seq,
+                'events' => [['type' => 3, 'data' => ['source' => 1], 'timestamp' => 1000 + $seq * 1000]]]]))->assertNoContent();
+        }
+
+        $response = $this->actingAs($this->admin())->get('/laracheck/sessions/'.$this->session.'/replay')->assertOk();
+
+        $this->assertInstanceOf(\Symfony\Component\HttpFoundation\StreamedResponse::class, $response->baseResponse);
+        $this->assertSame([1000, 2000, 3000], array_column(json_decode($response->streamedContent(), true), 'timestamp'));
+    }
+
+    public function test_an_empty_replay_is_an_empty_list(): void
+    {
+        $response = $this->actingAs($this->admin())->get('/laracheck/sessions/'.$this->session.'/replay')->assertOk();
+
+        $this->assertSame('[]', $response->streamedContent());
+    }
+
+    public function test_recording_stops_when_a_session_reaches_its_size_limit(): void
+    {
+        config(['laracheck.browser.replay.max_session_mb' => 0.001]); // about 1 KB
+        $chunk = fn (int $seq) => ['type' => 'replay', 'seq' => $seq, 'events' => [['type' => 3, 'data' => ['text' => str_repeat('x', 800)], 'timestamp' => 1000 + $seq]]];
+
+        $this->postJson('/laracheck/ingest', $this->payload([$chunk(0)]))->assertNoContent()->assertHeaderMissing('X-Laracheck-Replay');
+        $this->postJson('/laracheck/ingest', $this->payload([$chunk(1)]))->assertNoContent()->assertHeader('X-Laracheck-Replay', 'stop');
+        $this->postJson('/laracheck/ingest', $this->payload([$chunk(2)]))->assertNoContent()->assertHeader('X-Laracheck-Replay', 'stop');
+
+        $this->assertSame(2, Db::table('browser_replay_chunks')->count()); // the chunk that crossed the limit is kept, later ones are not
+    }
+
     public function test_bad_payloads_are_rejected(): void
     {
         $this->postJson('/laracheck/ingest', ['session' => ['id' => 'nope'], 'events' => []])->assertStatus(422);

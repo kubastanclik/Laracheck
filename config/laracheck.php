@@ -127,6 +127,9 @@ return [
             // hide its text, data-laracheck-block to leave it out of recordings completely.
             'mask_all_inputs' => true,
             'mask_all_text' => (bool) env('LARACHECK_REPLAY_MASK_TEXT', false),
+            // A session's recording stops at this size (uncompressed JSON): a tab left open for hours
+            // must not fill the database, and the dashboard has to load the whole recording to play it.
+            'max_session_mb' => (float) env('LARACHECK_REPLAY_MAX_SESSION_MB', 25),
         ],
 
         // JavaScript stack traces mapped back to your source files with the bundler's source maps (Vite:
