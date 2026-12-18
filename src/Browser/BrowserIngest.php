@@ -118,6 +118,7 @@ class BrowserIngest
             'ip' => DatabaseStorage::str($ip, 45),
             'environment' => DatabaseStorage::str(config('laracheck.environment'), 64),
             'clock_skew_ms' => $skew,
+            'replay_policy' => ReplayPolicy::keepsOnlyErrors() ? 'errors' : null,
             'started_at' => $now,
             'last_seen_at' => $now,
         ]);
@@ -247,16 +248,15 @@ class BrowserIngest
         $json = json_encode($events, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         $timestamps = array_column($events, 'timestamp');
 
-        Db::table('browser_replay_chunks')->insert([
+        ReplayStore::store([
             'session_id' => $session,
             'seq' => max(0, (int) ($event['seq'] ?? 0)),
             'started_at' => (int) min($timestamps),
             'ended_at' => (int) max($timestamps),
             'events_count' => count($events),
             'bytes' => strlen($json),
-            'payload' => base64_encode(gzencode($json, 6)),
             'occurred_at' => self::time((int) floor(microtime(true) * 1000)),
-        ]);
+        ], $json);
 
         $this->replayBytes += strlen($json);
         $this->replayFull = $this->replayBytes >= $limit;

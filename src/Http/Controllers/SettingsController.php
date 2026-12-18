@@ -8,11 +8,15 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
+use Phpguard\Laracheck\Browser\ReplayPolicy;
+use Phpguard\Laracheck\Browser\ReplayStore;
+use Phpguard\Laracheck\Support\AppSettings;
 use Phpguard\Laracheck\Digest\Digest;
 use Phpguard\Laracheck\Mail\DigestMail;
 use Illuminate\View\View;
 use Phpguard\Laracheck\Support\Db;
 use Phpguard\Laracheck\Support\Editor;
+use Phpguard\Laracheck\Support\Fmt;
 use Phpguard\Laracheck\Support\I18n;
 use Phpguard\Laracheck\Support\Preferences;
 use Phpguard\Laracheck\Updates\UpdateChecker;
@@ -27,6 +31,9 @@ class SettingsController extends Controller
             'updates' => $updates->cached(),
             'updatesEnabled' => $updates->enabled(),
             'installed' => $updates->current(),
+            'replayUsage' => ReplayStore::usage(),
+            'replayDisk' => ReplayStore::disk(),
+            'replayDiskConfigured' => ReplayStore::diskConfigured(),
         ]);
     }
 
@@ -56,6 +63,42 @@ class SettingsController extends Controller
         Mail::to($to)->send(new DigestMail($digest->build()));
 
         return back()->with('status', I18n::t('Digest sent to :list.', ['list' => implode(', ', $to)]));
+    }
+
+    /** What is recorded, for the whole app (not just this browser): sampled, or only around errors. */
+    public function updateReplay(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'replay_mode' => ['required', Rule::in(ReplayPolicy::MODES)],
+            'replay_before' => 'required_if:replay_mode,errors|nullable|integer|min:1|max:600',
+            'replay_after' => 'required_if:replay_mode,errors|nullable|integer|min:0|max:600',
+        ]);
+
+        AppSettings::set(array_filter([
+            'replay.mode' => $data['replay_mode'],
+            'replay.before' => isset($data['replay_before']) ? (int) $data['replay_before'] : null,
+            'replay.after' => isset($data['replay_after']) ? (int) $data['replay_after'] : null,
+        ], fn ($v) => $v !== null));
+
+        return redirect()->route('laracheck.settings')->withFragment('replay-mode')->with('status', I18n::t('Session replay settings saved.'));
+    }
+
+    /** Deletes session recordings older than the given number of days (0: all of them), files included. */
+    public function pruneReplays(Request $request): RedirectResponse
+    {
+        $days = (int) $request->validate(['days' => 'required|integer|min:0|max:3650'])['days'];
+
+        try {
+            $deleted = ReplayStore::prune($days === 0 ? null : now()->subDays($days));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('laracheck.settings')->withFragment('replays')
+                ->with('status', I18n::t('Could not delete the recordings: :error', ['error' => $e->getMessage()]));
+        }
+
+        return redirect()->route('laracheck.settings')->withFragment('replays')->with('status',
+            I18n::choice(':count recording chunk deleted (:size).|:count recording chunks deleted (:size).', $deleted['chunks'], ['size' => Fmt::bytes($deleted['bytes'])]));
     }
 
     public function update(Request $request): RedirectResponse

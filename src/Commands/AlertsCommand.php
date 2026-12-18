@@ -17,6 +17,8 @@ class AlertsCommand extends Command
     {
         // heartbeat, schedule snapshot and missed runs first: "missed runs" rules count them right away
         $monitor->tick($schedule);
+        // "errors only" recordings of sessions that ended: trimmed to the moments around errors, or deleted
+        app(\Phpguard\Laracheck\Browser\ReplayTrimmer::class)->run();
 
         $this->info('Alert rules fired: '.$evaluator->evaluate());
 

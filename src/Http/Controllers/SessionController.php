@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Phpguard\Laracheck\Browser\ReplayStore;
 use Phpguard\Laracheck\Support\Db;
 use Phpguard\Laracheck\Support\Period;
 
@@ -65,9 +66,9 @@ class SessionController extends Controller
             echo '[';
             $first = true;
             foreach ($chunks as $chunkId) {
-                $payload = Db::table('browser_replay_chunks')->where('id', $chunkId)->value('payload');
-                $json = is_string($payload) ? gzdecode(base64_decode($payload)) : false;
-                unset($payload);
+                $chunk = Db::table('browser_replay_chunks')->where('id', $chunkId)->first(['disk', 'path', 'payload']);
+                $json = $chunk ? ReplayStore::read($chunk) : null;
+                unset($chunk);
                 if (is_string($json) && strlen($json) > 2) {
                     echo $first ? '' : ',', substr($json, 1, -1); // each chunk is a JSON array: join their contents
                     $first = false;

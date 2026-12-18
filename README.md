@@ -112,7 +112,10 @@ Everything works without configuration. The settings changed most often, in `.en
 | `LARACHECK_REPLAY_SAMPLE_RATE` | `0.1` | Share of sessions recorded in full. |
 | `LARACHECK_REPLAY_ERROR_SAMPLE_RATE` | `1.0` | Share of the other sessions that keep the last minute before a JavaScript error. |
 | `LARACHECK_REPLAY_MASK_TEXT` | `false` | Hide all page text in recordings. |
+| `LARACHECK_REPLAY_MODE` | `sampled` | `sampled`: a share of sessions in full (above). `errors`: every session is recorded, and when it ends the recording is deleted unless an error happened (JavaScript or a PHP exception of its requests); then only `LARACHECK_REPLAY_ERROR_BEFORE` seconds before (30) to `LARACHECK_REPLAY_ERROR_AFTER` seconds after (15) each error are kept. Also switchable in Settings. |
 | `LARACHECK_REPLAY_MAX_SESSION_MB` | `25` | A session's recording stops at this size, so a tab left open for hours cannot fill the database. |
+| `LARACHECK_REPLAY_STORAGE` | `database` | Where recordings are kept: `database`, or a disk from `config/filesystems.php` (`local`, `s3`...). On a disk each chunk is a gzipped file and the database keeps only its metadata. Use a disk every server can reach when the app runs on several servers or in containers. |
+| `LARACHECK_REPLAY_PATH` | `laracheck/replays` | Folder on that disk, one subfolder per session. |
 | `LARACHECK_SOURCEMAPS_PATH` | `public/` | Folder with your `.map` files (same layout as `public/`), when you keep maps off the web server. In Vite, set `build.sourcemap: 'hidden'`. |
 | `LARACHECK_EDITOR` | – | Default editor for file links (`phpstorm`, `vscode`, `cursor`, `zed`…). Everyone can change it for themselves in Settings. |
 | `LARACHECK_LOG_LEVEL` | `info` | Lowest log level stored (`LARACHECK_LOGS=false` turns logs off). |

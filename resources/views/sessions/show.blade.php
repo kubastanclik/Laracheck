@@ -22,6 +22,9 @@
 
     <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <x-laracheck::panel :title="I18n::t('Replay')" body>
+            @if (($session->replay_policy ?? null) === 'errors' && ! $session->replay_finalized_at && $session->has_replay)
+                <p class="mb-3 text-xs text-faint">{{ I18n::t('Recorded in full for now. Once the session ends, only the moments around its errors are kept, or the recording is deleted if there were none.') }}</p>
+            @endif
             @if ($session->has_replay)
                 <div class="replay" id="replay" data-src="{{ route('laracheck.sessions.replay', $session->id) }}" data-start="{{ request('t') }}"
                      data-label-play="{{ I18n::t('Play') }}" data-label-pause="{{ I18n::t('Pause') }}" data-label-error="{{ I18n::t('Could not load the recording.') }}">
@@ -38,6 +41,8 @@
                         <label class="hidden items-center gap-1.5 text-xs whitespace-nowrap text-muted sm:inline-flex"><input type="checkbox" data-skip checked> {{ I18n::t('Skip idle') }}</label>
                     </div>
                 </div>
+            @elseif (($session->replay_policy ?? null) === 'errors' && $session->replay_finalized_at)
+                <x-laracheck::empty :title="I18n::t('No error in this session')" :hint="I18n::t('Only recordings around errors are kept (Settings), so this one was deleted when the session ended.')" />
             @else
                 <x-laracheck::empty :title="I18n::t('No recording for this session')"
                     :hint="I18n::t('Sessions are recorded at LARACHECK_REPLAY_SAMPLE_RATE; the others keep their last minute only when a JavaScript error happens.')" />

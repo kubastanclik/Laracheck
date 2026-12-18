@@ -3,6 +3,7 @@
 namespace Phpguard\Laracheck\Commands;
 
 use Illuminate\Console\Command;
+use Phpguard\Laracheck\Browser\ReplayStore;
 use Phpguard\Laracheck\Support\Db;
 
 class PruneCommand extends Command
@@ -30,8 +31,15 @@ class PruneCommand extends Command
             $this->line("{$table}: {$deleted}");
         }
 
-        // Browser sessions with their page views and replay recordings.
-        foreach (['web_vitals' => 'occurred_at', 'browser_page_views' => 'occurred_at', 'browser_replay_chunks' => 'occurred_at', 'browser_sessions' => 'last_seen_at'] as $table => $column) {
+        // "errors only" recordings of ended sessions first, then the old ones.
+        app(\Phpguard\Laracheck\Browser\ReplayTrimmer::class)->run();
+
+        // Replay recordings, with their files when they are stored on a disk.
+        $replays = ReplayStore::prune($cutoff);
+        $this->line("browser_replay_chunks: {$replays['chunks']}");
+
+        // Browser sessions with their page views.
+        foreach (['web_vitals' => 'occurred_at', 'browser_page_views' => 'occurred_at', 'browser_sessions' => 'last_seen_at'] as $table => $column) {
             $deleted = 0;
             do {
                 $ids = Db::table($table)->where($column, '<', $cutoff)->limit(5000)->pluck('id');

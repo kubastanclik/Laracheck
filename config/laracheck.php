@@ -127,9 +127,23 @@ return [
             // hide its text, data-laracheck-block to leave it out of recordings completely.
             'mask_all_inputs' => true,
             'mask_all_text' => (bool) env('LARACHECK_REPLAY_MASK_TEXT', false),
+            // sampled: session_sample_rate of sessions in full, error_sample_rate keep the last minute before a JS error.
+            // errors: every session is recorded; when it ends, the recording is deleted if nothing went wrong,
+            // otherwise only error_window_before seconds before to error_window_after seconds after each error
+            // (JavaScript errors and PHP exceptions of the session's requests) are kept. Also set in Settings.
+            'mode' => env('LARACHECK_REPLAY_MODE', 'sampled'),
+            'error_window_before' => (int) env('LARACHECK_REPLAY_ERROR_BEFORE', 30),
+            'error_window_after' => (int) env('LARACHECK_REPLAY_ERROR_AFTER', 15),
             // A session's recording stops at this size (uncompressed JSON): a tab left open for hours
             // must not fill the database, and the dashboard has to load the whole recording to play it.
             'max_session_mb' => (float) env('LARACHECK_REPLAY_MAX_SESSION_MB', 25),
+            // Where recordings are kept: "database" (in laracheck's tables, works everywhere) or the name of
+            // a disk from config/filesystems.php, e.g. "local" or "s3": one gzipped file per chunk under
+            // the path below, the database keeps only the metadata. Use a disk every server can reach
+            // (s3, or a shared volume) when the app runs on more than one server or in containers.
+            // Changing it later is safe: older recordings stay where they were and still play back.
+            'storage' => env('LARACHECK_REPLAY_STORAGE', 'database'),
+            'path' => env('LARACHECK_REPLAY_PATH', 'laracheck/replays'),
         ],
 
         // JavaScript stack traces mapped back to your source files with the bundler's source maps (Vite:

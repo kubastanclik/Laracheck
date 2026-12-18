@@ -7,6 +7,11 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 
 ## [Unreleased]
 
+### Added
+- Session replays "only around errors" (Settings, or `LARACHECK_REPLAY_MODE=errors`): every session is recorded,
+  recordings of sessions without an error are deleted when they end, the others keep only the seconds before and
+  after each JavaScript error or PHP exception.
+
 ### Fixed
 - Sessions went missing when many visitors shared one IP (office network, reverse proxy): the ingest rate limit
   now counts per browser session (`LARACHECK_BROWSER_RATE_LIMIT`, 120/min) with a high per-IP safety limit

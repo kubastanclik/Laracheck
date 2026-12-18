@@ -22,6 +22,7 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
     trace: d.trace || null,
     replaySessions: parseFloat(d.replaySessions || '0') || 0,
     replayErrors: parseFloat(d.replayErrors || '0') || 0,
+    replayCheckout: parseInt(d.replayCheckout || '0', 10) || 0,
     maskInputs: d.maskInputs !== '0',
     maskText: d.maskText === '1',
     release: d.release || null,
@@ -413,7 +414,7 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
           buffers[buffers.length - 1].push(event);
         }
       },
-      checkoutEveryNms: session.mode === 'buffer' ? 30000 : 5 * 60000,
+      checkoutEveryNms: session.mode === 'buffer' ? 30000 : (cfg.replayCheckout || 5 * 60000),
       maskAllInputs: cfg.maskInputs,
       maskTextSelector: cfg.maskText ? '*' : '[data-laracheck-mask]',
       blockSelector: '[data-laracheck-block]',

@@ -26,6 +26,8 @@ Route::post('/settings', [SettingsController::class, 'update'])->name('settings.
 Route::post('/updates/check', [SettingsController::class, 'checkUpdates'])->name('updates.check');
 Route::get('/updates/status', [SettingsController::class, 'updateStatus'])->name('updates.status');
 Route::post('/digest/send', [SettingsController::class, 'sendDigest'])->name('digest.send');
+Route::post('/replays/prune', [SettingsController::class, 'pruneReplays'])->name('replays.prune');
+Route::post('/settings/replay', [SettingsController::class, 'updateReplay'])->name('settings.replay');
 
 Route::get('/issues', [IssueController::class, 'index'])->name('issues.index');
 Route::get('/issues/{issue}', [IssueController::class, 'show'])->name('issues.show');

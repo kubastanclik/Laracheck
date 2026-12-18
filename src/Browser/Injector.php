@@ -33,6 +33,7 @@ class Injector
 
         try {
             $replay = (array) config('laracheck.browser.replay', []);
+            $errorsOnly = ReplayPolicy::keepsOnlyErrors();
             $attributes = [
                 'src' => BrowserController::url('browser.js'),
                 'async' => true,
@@ -40,8 +41,10 @@ class Injector
                 'data-endpoint' => route('laracheck.ingest'),
                 'data-recorder' => BrowserController::url('recorder.js'),
                 'data-trace' => $this->recorder->traceId(),
-                'data-replay-sessions' => self::rate($replay['session_sample_rate'] ?? 0.1),
-                'data-replay-errors' => self::rate($replay['error_sample_rate'] ?? 1.0),
+                // "errors only": every session records (frequent snapshots); the server keeps what matters
+                'data-replay-sessions' => $errorsOnly ? '1' : self::rate($replay['session_sample_rate'] ?? 0.1),
+                'data-replay-errors' => $errorsOnly ? '0' : self::rate($replay['error_sample_rate'] ?? 1.0),
+                'data-replay-checkout' => $errorsOnly ? (string) ReplayPolicy::checkoutMs() : null,
                 'data-mask-inputs' => ($replay['mask_all_inputs'] ?? true) ? '1' : '0',
                 'data-mask-text' => ($replay['mask_all_text'] ?? false) ? '1' : '0',
                 'data-release' => config('laracheck.release'),
