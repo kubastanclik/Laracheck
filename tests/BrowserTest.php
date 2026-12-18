@@ -297,6 +297,19 @@ class BrowserTest extends TestCase
         $this->postJson('/laracheck/ingest', $this->payload([]))->assertStatus(429);
     }
 
+    public function test_a_failing_rate_limiter_store_lets_the_payload_through(): void
+    {
+        // the app's database cache deadlocks when many tabs behind one IP hit the same limiter row at once
+        \Illuminate\Support\Facades\RateLimiter::shouldReceive('tooManyAttempts')->andReturn(false);
+        \Illuminate\Support\Facades\RateLimiter::shouldReceive('hit')->andThrow(new \Illuminate\Database\QueryException(
+            'mysql', 'insert ignore into `cache` ...', [], new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found')
+        ));
+
+        $this->postJson('/laracheck/ingest', $this->payload([$this->error()]))->assertNoContent();
+
+        $this->assertSame(1, Issue::count());
+    }
+
     public function test_rejected_payloads_are_counted_and_shown_in_the_dashboard(): void
     {
         config(['laracheck.browser.rate_limit' => 1, 'laracheck.browser.max_payload_kb' => 1]);

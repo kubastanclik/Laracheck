@@ -82,12 +82,20 @@ class BrowserController extends Controller
         return response()->noContent()->withHeaders($result['replay_stopped'] ? ['X-Laracheck-Replay' => 'stop'] : []);
     }
 
+    /**
+     * Best effort: when the app's cache store fails (a database cache deadlocks when many tabs behind one IP
+     * hit the same counter row at once), the payload goes through instead of the request failing.
+     */
     private function tooMany(string $key, int $perMinute): bool
     {
-        if (RateLimiter::tooManyAttempts($key, max(1, $perMinute))) {
-            return true;
+        try {
+            if (RateLimiter::tooManyAttempts($key, max(1, $perMinute))) {
+                return true;
+            }
+            RateLimiter::hit($key, 60);
+        } catch (\Throwable $e) {
+            DatabaseStorage::$lastError = $e;
         }
-        RateLimiter::hit($key, 60);
 
         return false;
     }
