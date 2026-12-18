@@ -81,7 +81,7 @@ laracheck adds a small script to every HTML page of your app (≈18 KB, about 7 
   - in the others, the last minute is kept in memory and sent only when a JavaScript error happens.
 - **Linking with the server:** each session has an ID. The page sends it in the `laracheck_sid` cookie, and every same-origin `fetch` and XHR sends it in the `X-Laracheck-Session` header, so requests and PHP exceptions are stored with the session ID. The server answers with an `X-Laracheck-Trace` header, which ends up in the breadcrumbs of JavaScript errors, and every page view knows the trace of the request that rendered it. laracheck measures and corrects the difference between the browser's and the server's clocks, so everything lands on the recording's timeline.
 - **Privacy:** what users type into form fields is never recorded. `data-laracheck-mask` hides an element's text, `data-laracheck-block` leaves an element out of recordings, and `LARACHECK_REPLAY_MASK_TEXT=true` hides all text.
-- Data is sent to `POST /laracheck/ingest` in your own app: gzip-compressed, with a payload size limit and a per-IP rate limit.
+- Data is sent to `POST /laracheck/ingest` in your own app: gzip-compressed, with a payload size limit and rate limits per browser session (`LARACHECK_BROWSER_RATE_LIMIT`, 120/min) and per IP (`LARACHECK_BROWSER_IP_RATE_LIMIT`, 5000/min, high enough for offices and proxies). Rejected payloads are counted and the Sessions page warns about them.
 
 ```js
 // optional, in your frontend code

@@ -3,6 +3,8 @@
 <x-laracheck::layouts.app :period="$period" :title="I18n::t('Sessions')" :crumbs="config('app.name')">
     <x-slot:actions><x-laracheck::search :value="$search" :placeholder="I18n::t('Filter by URL, user, IP or ID…')" /></x-slot:actions>
 
+    <x-laracheck::ingest-warning />
+
     <nav class="segmented" aria-label="{{ I18n::t('Filter') }}">
         @foreach (['all' => I18n::t('All'), 'errors' => I18n::t('With errors'), 'replay' => I18n::t('With replay')] as $key => $label)
             <a href="{{ Fmt::url(['filter' => $key === 'all' ? null : $key, 'page' => null]) }}" class="{{ $filter === $key ? 'on' : '' }}">{{ $label }}</a>

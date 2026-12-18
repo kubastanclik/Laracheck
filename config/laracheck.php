@@ -138,8 +138,11 @@ return [
         'sourcemaps' => (bool) env('LARACHECK_SOURCEMAPS', true),
         'sourcemaps_path' => env('LARACHECK_SOURCEMAPS_PATH'),
 
-        // Ingest requests per minute from one IP address, and the largest accepted payload (decompressed).
-        'rate_limit' => (int) env('LARACHECK_BROWSER_RATE_LIMIT', 300),
+        // Ingest requests per minute from one browser session (a tab sends one every few seconds while
+        // active) and from one IP address (offices and proxies put many visitors behind one address),
+        // and the largest accepted payload (decompressed). Rejections are shown in the dashboard.
+        'rate_limit' => (int) env('LARACHECK_BROWSER_RATE_LIMIT', 120),
+        'ip_rate_limit' => (int) env('LARACHECK_BROWSER_IP_RATE_LIMIT', 5000),
         'max_payload_kb' => (int) env('LARACHECK_BROWSER_MAX_PAYLOAD_KB', 5120),
 
         // Error messages (substrings) never stored: browser-extension and cross-origin noise.

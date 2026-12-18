@@ -1,4 +1,5 @@
 @use('Phpguard\Laracheck\Support\I18n')
+@use('Phpguard\Laracheck\Support\Fmt')
 @php
     $field = 'block text-[13px] font-medium mb-1.5';
     $themes = ['system' => I18n::t('System'), 'light' => I18n::t('Light'), 'dark' => I18n::t('Dark')];
@@ -108,6 +109,8 @@
         </div>
     </x-laracheck::panel>
 
+    <div class="max-w-3xl"><x-laracheck::ingest-warning /></div>
+
     <x-laracheck::panel :title="I18n::t('Configuration')" :sub="I18n::t('from config/laracheck.php and .env, read only')" class="max-w-3xl" body>
         <div class="kv">
             <div>{{ I18n::t('Recording') }}</div><div>{{ config('laracheck.enabled') ? I18n::t('on') : I18n::t('off') }} <span class="mono text-faint">LARACHECK_ENABLED</span></div>
@@ -117,6 +120,7 @@
             <div>{{ I18n::t('Retention') }}</div><div>{{ I18n::choice(':count day|:count days', (int) config('laracheck.retention_days', 14)) }} <span class="mono text-faint">LARACHECK_RETENTION_DAYS</span></div>
             <div>{{ I18n::t('Slow query') }}</div><div>≥ {{ config('laracheck.slow_query_ms', 100) }} ms <span class="mono text-faint">LARACHECK_SLOW_QUERY_MS</span></div>
             <div>{{ I18n::t('Browser SDK') }}</div><div>{{ ($browser['enabled'] ?? true) ? (($browser['inject'] ?? true) ? I18n::t('on, added to every HTML page') : I18n::t('on, via the :directive Blade directive', ['directive' => '@'.'laracheckBrowser'])) : I18n::t('off') }} <span class="mono text-faint">LARACHECK_BROWSER</span></div>
+            <div>{{ I18n::t('Browser limits') }}</div><div>{{ I18n::t(':session payloads per minute per session, :ip per IP', ['session' => Fmt::num($browser['rate_limit'] ?? 120), 'ip' => Fmt::num($browser['ip_rate_limit'] ?? 5000)]) }} <span class="mono text-faint">LARACHECK_BROWSER_RATE_LIMIT, LARACHECK_BROWSER_IP_RATE_LIMIT</span></div>
             <div>{{ I18n::t('Session replays') }}</div><div>{{ I18n::t(':sessions of sessions, :errors of sessions with an error', ['sessions' => $pct($replay['session_sample_rate'] ?? 0.1), 'errors' => $pct($replay['error_sample_rate'] ?? 1)]) }}</div>
             <div>{{ I18n::t('Privacy') }}</div><div>{{ ($replay['mask_all_text'] ?? false) ? I18n::t('all text and inputs masked') : I18n::t('inputs masked; data-laracheck-mask hides text, data-laracheck-block hides elements') }}</div>
         </div>

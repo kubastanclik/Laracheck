@@ -272,13 +272,54 @@ class BrowserTest extends TestCase
         $this->postJson('/laracheck/ingest', $this->payload([$this->error(['message' => str_repeat('x', 4000)])]))->assertStatus(413);
     }
 
-    public function test_ingest_is_rate_limited_per_ip(): void
+    public function test_ingest_is_rate_limited_per_session_so_users_behind_one_ip_do_not_block_each_other(): void
     {
         config(['laracheck.browser.rate_limit' => 2]);
 
         $this->postJson('/laracheck/ingest', $this->payload([]))->assertNoContent();
         $this->postJson('/laracheck/ingest', $this->payload([]))->assertNoContent();
         $this->postJson('/laracheck/ingest', $this->payload([]))->assertStatus(429);
+
+        // another visitor behind the same office proxy
+        $this->session = (string) Str::uuid();
+        $this->postJson('/laracheck/ingest', $this->payload([]))->assertNoContent();
+    }
+
+    public function test_ingest_has_a_high_safety_limit_per_ip(): void
+    {
+        config(['laracheck.browser.ip_rate_limit' => 3]);
+
+        foreach (range(1, 3) as $_) {
+            $this->session = (string) Str::uuid();
+            $this->postJson('/laracheck/ingest', $this->payload([]))->assertNoContent();
+        }
+        $this->session = (string) Str::uuid();
+        $this->postJson('/laracheck/ingest', $this->payload([]))->assertStatus(429);
+    }
+
+    public function test_rejected_payloads_are_counted_and_shown_in_the_dashboard(): void
+    {
+        config(['laracheck.browser.rate_limit' => 1, 'laracheck.browser.max_payload_kb' => 1]);
+
+        $this->postJson('/laracheck/ingest', $this->payload([]))->assertNoContent();
+        $this->postJson('/laracheck/ingest', $this->payload([]))->assertStatus(429);
+        $this->postJson('/laracheck/ingest', $this->payload([]))->assertStatus(429);
+        $this->session = (string) Str::uuid();
+        $this->postJson('/laracheck/ingest', $this->payload([$this->error(['message' => str_repeat('x', 4000)])]))->assertStatus(413);
+
+        $this->assertSame(['rate_limit' => 2, 'too_large' => 1], \Phpguard\Laracheck\Browser\IngestStats::rejectedLastHour());
+
+        $this->actingAs($this->admin())->get('/laracheck/sessions')
+            ->assertOk()->assertSee('data-ingest-rejected', false)->assertSee('3');
+        $this->actingAs($this->admin())->get('/laracheck/settings')
+            ->assertOk()->assertSee('LARACHECK_BROWSER_RATE_LIMIT');
+    }
+
+    public function test_no_warning_when_nothing_was_rejected(): void
+    {
+        $this->postJson('/laracheck/ingest', $this->payload([]))->assertNoContent();
+
+        $this->actingAs($this->admin())->get('/laracheck/sessions')->assertOk()->assertDontSee('data-ingest-rejected', false);
     }
 
     public function test_sessions_list_and_session_timeline(): void

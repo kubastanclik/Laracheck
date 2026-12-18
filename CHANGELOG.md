@@ -8,6 +8,9 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 ## [Unreleased]
 
 ### Fixed
+- Sessions went missing when many visitors shared one IP (office network, reverse proxy): the ingest rate limit
+  now counts per browser session (`LARACHECK_BROWSER_RATE_LIMIT`, 120/min) with a high per-IP safety limit
+  (`LARACHECK_BROWSER_IP_RATE_LIMIT`, 5000/min). Rejected payloads are counted and shown on the Sessions page.
 - Playing a long session replay no longer runs out of PHP memory: the recording is streamed chunk by chunk.
 - A session's recording stops at `LARACHECK_REPLAY_MAX_SESSION_MB` (25 MB by default); the browser SDK is told to stop.
 
