@@ -5,6 +5,7 @@ namespace Phpguard\Laracheck;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Phpguard\Laracheck\Security\Signatures;
 use Phpguard\Laracheck\Storage\Storage;
 use Phpguard\Laracheck\Support\ExceptionSerializer;
 use Phpguard\Laracheck\Support\Paths;
@@ -248,6 +249,60 @@ class Recorder
             'cache_hits' => $this->cacheHits,
             'cache_misses' => $this->cacheMisses,
         ]);
+    }
+
+    /**
+     * A request that looks like an attack (Security\Signatures) or ended in one of security.statuses.
+     * Kept for every request, also those left out by sample_rate.
+     */
+    public function inspectRequest(Request $request, int $status): void
+    {
+        if (! $this->config('security.enabled', true)) {
+            return;
+        }
+
+        try {
+            $found = Signatures::inspect($request);
+            $signature = $found['signature'] ?? null;
+            if ($signature === null && ! in_array($status, array_map('intval', (array) $this->config('security.statuses', [401, 403, 404, 419, 429])), true)) {
+                return;
+            }
+
+            $this->recordSecurity('request', [
+                'signature' => $signature,
+                'identifier' => $found['detail'] ?? null, // e.g. the name of a dangerous upload
+                'status' => $status,
+                'user_id' => ($this->user ?? $this->resolveUser())['id'] ?? null,
+            ], $request);
+        } catch (Throwable) {
+            // never let monitoring break the application
+        }
+    }
+
+    /** Security event (request, login_failed, lockout) with the IP address, URL and browser of the current request. */
+    public function recordSecurity(string $kind, array $data = [], ?Request $request = null): void
+    {
+        if (! $this->config('security.enabled', true)) {
+            return;
+        }
+
+        $request ??= $this->active ? $this->request : null;
+        if ($request) {
+            $ip = $request->ip();
+            if ($ip !== null && in_array($ip, (array) $this->config('security.ignore_ips', []), true)) {
+                return;
+            }
+
+            $data += [
+                'ip' => $ip,
+                'method' => $request->getMethod(),
+                'url' => $this->requests->url($request),
+                'route' => $request->route()?->uri(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 512),
+            ];
+        }
+
+        $this->record(['type' => 'security', 'kind' => $kind] + $data, always: true);
     }
 
     public function recordQuery(string $sql, float $ms, ?string $connection): void

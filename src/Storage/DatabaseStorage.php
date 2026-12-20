@@ -22,6 +22,7 @@ class DatabaseStorage implements Storage
         'scheduled_task' => 'scheduled_task_events',
         'notification' => 'notification_events',
         'log' => 'logs',
+        'security' => 'security_events',
     ];
 
     public function __construct(private IssueRecorder $issues) {}
@@ -233,6 +234,28 @@ class DatabaseStorage implements Storage
             'level' => $e['level'],
             'message' => self::str($e['message'], 4000),
             'context' => self::str($e['context'] ?? null, 8000),
+            'occurred_at' => self::time($e),
+        ];
+    }
+
+    private function rowSecurity(array $e, array $meta): ?array
+    {
+        if (! in_array($e['kind'] ?? null, ['request', 'login_failed', 'lockout', 'login', 'registered', 'reset_requested', 'otp_failed'], true)) {
+            return null;
+        }
+
+        return [
+            'kind' => $e['kind'],
+            'signature' => self::str($e['signature'] ?? null, 32),
+            'ip' => self::str($e['ip'] ?? null, 45),
+            'user_id' => self::str($e['user_id'] ?? null, 255),
+            'identifier' => self::str($e['identifier'] ?? null, 255),
+            'method' => self::str($e['method'] ?? null, 10),
+            'url' => self::str($e['url'] ?? null, 2048),
+            'route' => self::str($e['route'] ?? null, 255),
+            'status_code' => isset($e['status']) ? (int) $e['status'] : null,
+            'user_agent' => self::str($e['user_agent'] ?? null, 512),
+            'environment' => $meta['environment'],
             'occurred_at' => self::time($e),
         ];
     }

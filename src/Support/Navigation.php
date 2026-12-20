@@ -5,12 +5,15 @@ namespace Phpguard\Laracheck\Support;
 /** Dashboard sections: the sidebar and the "Pages" group of the command palette. */
 class Navigation
 {
-    /** @return list<array{route: string, label: string, active: string, icon: string, keywords: string}> */
+    /** @return list<array{route: string, label: string, active: string, icon: string, keywords: string, badge?: string}> */
     public static function items(): array
     {
         return [
             ['route' => 'laracheck.overview', 'label' => 'Overview', 'active' => 'laracheck.overview', 'keywords' => 'dashboard home',
                 'icon' => 'M3 12h4l3 8 4-16 3 8h4'],
+            ['route' => 'laracheck.security', 'label' => 'Suspicious activity', 'active' => 'laracheck.security', 'badge' => 'Beta',
+                'keywords' => 'security attacks threats owasp brute force sql injection xss bezpieczeństwo',
+                'icon' => 'M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3zM12 8v4m0 3.5h.01'],
             ['route' => 'laracheck.issues.index', 'label' => 'Issues', 'active' => 'laracheck.issues.*', 'keywords' => 'errors exceptions',
                 'icon' => 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z'],
             ['route' => 'laracheck.sessions.index', 'label' => 'Sessions', 'active' => 'laracheck.sessions.*', 'keywords' => 'replay browser frontend recordings users',
@@ -45,6 +48,7 @@ class Navigation
     {
         return match ($item['label']) {
             'Overview' => I18n::t('Overview'),
+            'Suspicious activity' => I18n::t('Suspicious activity'),
             'Issues' => I18n::t('Issues'),
             'Sessions' => I18n::t('Sessions'),
             'Releases' => I18n::t('Releases'),

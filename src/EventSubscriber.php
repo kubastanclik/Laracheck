@@ -2,6 +2,11 @@
 
 namespace Phpguard\Laracheck;
 
+use Illuminate\Auth\Events\Failed as LoginFailed;
+use Illuminate\Auth\Events\Lockout;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordResetLinkSent;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Console\Events\ScheduledTaskFailed;
@@ -26,6 +31,7 @@ use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Queue\Events\WorkerStopping;
 use Phpguard\Laracheck\Scheduling\ScheduleMonitor;
+use Phpguard\Laracheck\Security\ConfigChecks;
 use Phpguard\Laracheck\Scheduling\TaskName;
 use Throwable;
 
@@ -68,6 +74,13 @@ class EventSubscriber
             NotificationSent::class => 'notificationSent',
             NotificationFailed::class => 'notificationFailed',
             MessageLogged::class => 'messageLogged',
+            LoginFailed::class => 'loginFailed',
+            Lockout::class => 'lockout',
+            Login::class => fn (Login $e) => $this->accountEvent('login', $e->user),
+            Registered::class => fn (Registered $e) => $this->accountEvent('registered', $e->user),
+            PasswordResetLinkSent::class => fn (PasswordResetLinkSent $e) => $this->accountEvent('reset_requested', $e->user),
+            // Laravel Fortify (optional): a wrong two-factor code
+            'Laravel\\Fortify\\Events\\TwoFactorAuthenticationFailed' => fn ($e) => $this->accountEvent('otp_failed', $e->user ?? null),
         ];
     }
 
@@ -75,7 +88,37 @@ class EventSubscriber
     {
         if (! $this->recorder->shouldIgnoreRequest($event->request)) {
             $this->recorder->recordRequest($event->request, $event->response->getStatusCode());
+            $this->recorder->inspectRequest($event->request, $event->response->getStatusCode());
+            ConfigChecks::observe($event->request, $event->response);
         }
+    }
+
+    /** Successful logins, registrations, reset links and wrong 2FA codes, with the user's e-mail. */
+    private function accountEvent(string $kind, mixed $user): void
+    {
+        $id = is_object($user) && method_exists($user, 'getAuthIdentifier') ? $user->getAuthIdentifier() : null;
+        $email = is_object($user) ? ($user->email ?? null) : null;
+
+        $this->recorder->recordSecurity($kind, [
+            'user_id' => is_scalar($id) ? (string) $id : null,
+            'identifier' => is_string($email) ? mb_strtolower(trim($email)) : null,
+        ]);
+    }
+
+    /** Only the login (e-mail, username...) is kept, never the password. */
+    public function loginFailed(LoginFailed $event): void
+    {
+        $credentials = array_filter((array) $event->credentials, fn ($v, $k) => is_string($v) && ! str_contains(strtolower((string) $k), 'password'), ARRAY_FILTER_USE_BOTH);
+        $key = array_values(array_intersect(['email', 'username', 'login', 'name', 'phone'], array_keys($credentials)))[0] ?? array_key_first($credentials);
+
+        $this->recorder->recordSecurity('login_failed', [
+            'identifier' => $key !== null ? mb_strtolower(trim(mb_substr($credentials[$key], 0, 255))) : null,
+        ]);
+    }
+
+    public function lockout(Lockout $event): void
+    {
+        $this->recorder->recordSecurity('lockout', [], $event->request);
     }
 
     public function queryExecuted(QueryExecuted $event): void

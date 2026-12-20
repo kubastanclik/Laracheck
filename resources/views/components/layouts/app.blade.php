@@ -55,6 +55,7 @@
                        class="group flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] no-underline transition {{ $isActive ? 'bg-surface font-medium text-ink shadow-sm ring-1 ring-line' : 'text-muted hover:bg-sunken hover:text-ink' }} {{ $item['route'] === 'laracheck.settings' ? 'lg:mt-3' : '' }}">
                         <svg viewBox="0 0 24 24" class="size-4 shrink-0 {{ $isActive ? 'text-ink' : 'text-faint group-hover:text-muted' }}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $item['icon'] }}"/></svg>
                         <span class="grow">{{ Navigation::label($item) }}</span>
+                        @isset($item['badge'])<span class="rounded bg-accent/10 px-1 text-[10px] font-semibold tracking-wide text-accent uppercase">{{ $item['badge'] }}</span>@endisset
                         @if ($count)<span class="rounded-md bg-critical/10 px-1.5 text-[11px] font-semibold text-critical tabular-nums">{{ Fmt::num($count) }}</span>@endif
                     </a>
                 @endforeach

@@ -104,6 +104,50 @@ return [
         'composer' => env('LARACHECK_COMPOSER', 'composer'), // used by php artisan laracheck:update
     ],
 
+    /*
+     * "Suspicious activity" (beta): requests whose URL carries an attack payload (SQL injection, XSS, path
+     * traversal...) or comes from a known scanner, responses with the statuses below, failed logins and
+     * lockouts (Laravel's Auth events). Recorded for every request, whatever the sample rate. The IP address
+     * comes from $request->ip(): behind a load balancer or Cloudflare, configure trusted proxies.
+     */
+    'security' => [
+        'enabled' => (bool) env('LARACHECK_SECURITY', true),
+        'statuses' => [401, 403, 404, 419, 429],
+        // Your own uptime monitor or the scanner you run on purpose.
+        'ignore_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('LARACHECK_SECURITY_IGNORE_IPS', ''))))),
+        // Outgoing HTTP calls to localhost and private networks are listed as possible SSRF (low severity).
+        // Turn off when the app talks to internal services on purpose. Cloud metadata endpoints are always listed.
+        'flag_internal_hosts' => true,
+        // Requests without a User-Agent or from curl, python-requests, Go, headless Chrome... are recorded
+        // (outside api/*) and listed when one IP sends many. Turn off when scripts and integrations call your web routes.
+        'detect_automation' => (bool) env('LARACHECK_SECURITY_AUTOMATION', true),
+        // Hosts besides APP_URL's that X-Forwarded-Host may name (multi-domain apps), for "Host header poisoning".
+        'allowed_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('LARACHECK_SECURITY_ALLOWED_HOSTS', ''))))),
+        // How many events, within the selected period, make a finding. Thresholds read from recorded requests
+        // (requests_per_minute, distinct_objects, server_errors) are scaled down with sample_rate.
+        'thresholds' => [
+            'failed_logins' => 10,              // per IP: password brute force
+            'accounts_per_ip' => 5,             // per IP: credential stuffing
+            'failed_logins_per_account' => 10,  // per account: targeted account
+            'takeover_failures' => 5,           // failed logins from an IP before its successful one: account takeover
+            'otp_failures' => 5,                // wrong 2FA codes per IP or account (Laravel Fortify)
+            'registrations_per_ip' => 5,
+            'reset_requests' => 5,              // password reset links per IP or account
+            'ips_per_account' => 10,            // IP addresses one user made requests from within 24 hours
+            'not_found' => 30,                  // 404s per IP: forced browsing
+            'forbidden' => 10,                  // 401/403s per IP
+            'csrf' => 10,                       // 419s per IP
+            'rate_limited' => 20,               // 429s per IP
+            'automation' => 100,                // requests from scripted clients per IP
+            'requests_per_minute' => 300,       // per IP, last 24 hours: request flood
+            'distinct_objects' => 200,          // different URLs of one route per IP: object enumeration
+            'server_errors' => 20,              // 5xx per IP: fuzzing
+            'card_declines' => 10,              // 4xx answers from a payment provider
+            'sms_calls' => 50,                  // calls to an SMS gateway, and 3x the previous period
+            'mails' => 100,                     // sends of one mail/notification, and 3x the previous period
+        ],
+    ],
+
     // Per request/job caps so a runaway loop can't produce megabytes of data.
     'max_queries_per_trace' => 500,
     'max_buffered_events' => 1000,

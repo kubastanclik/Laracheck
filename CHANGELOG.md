@@ -11,6 +11,22 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 - Session replays "only around errors" (Settings, or `LARACHECK_REPLAY_MODE=errors`): every session is recorded,
   recordings of sessions without an error are deleted when they end, the others keep only the seconds before and
   after each JavaScript error or PHP exception.
+- "Suspicious activity" page (beta), right under Overview: 52 predefined threats. 17 follow the OWASP Top 10:2025
+  and OWASP Automated Threats: SQL injection, XSS, command injection, path traversal and SSRF in request URLs,
+  sensitive file probes (`.env`, `.git`, backups), scanners, brute force, credential stuffing, lockouts, floods of
+  401/403/404/419/429 per IP, outgoing calls to cloud metadata or internal hosts, SQL syntax errors and invalid MACs.
+  35 go beyond the Top 10: known CVE exploits (Ignition, PHPUnit, PHP-CGI, OGNL, Spring4Shell…), web shells, botnet
+  and CMS probes, template injection, XXE, NoSQL and LDAP injection, CRLF, insecure deserialization, prototype
+  pollution, remote file inclusion, null bytes, open redirects, Host header poisoning, IP spoofing headers, method
+  tampering, unsigned JWTs, dangerous uploads, session IDs and credentials in URLs, account takeover (a login after
+  failed ones), 2FA code guessing (Fortify), fake registrations, password reset abuse, accounts used from many IPs,
+  card testing, SMS pumping, mail floods, request floods, ID enumeration, oversized pages, scripted clients and
+  fuzzing for 5xx. It also checks 14 settings and security headers (debug mode and Debugbar in production, HTTPS,
+  session cookies, CORS, bcrypt rounds, log level, X-Frame-Options, nosniff, HSTS, CSP). Security events are
+  recorded for every request, whatever the sample rate, in the new `laracheck_security_events` table (run the
+  migration), together with failed and successful logins, registrations and reset links from Laravel's Auth events.
+  Configure it under `laracheck.security` (`LARACHECK_SECURITY`, `LARACHECK_SECURITY_IGNORE_IPS`,
+  `LARACHECK_SECURITY_AUTOMATION`, `LARACHECK_SECURITY_ALLOWED_HOSTS`, thresholds).
 
 ### Fixed
 - Sessions went missing when many visitors shared one IP (office network, reverse proxy): the ingest rate limit

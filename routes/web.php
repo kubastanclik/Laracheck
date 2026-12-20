@@ -12,6 +12,7 @@ use Phpguard\Laracheck\Http\Controllers\QueryController;
 use Phpguard\Laracheck\Http\Controllers\ReleaseController;
 use Phpguard\Laracheck\Http\Controllers\RequestController;
 use Phpguard\Laracheck\Http\Controllers\SearchController;
+use Phpguard\Laracheck\Http\Controllers\SecurityController;
 use Phpguard\Laracheck\Http\Controllers\SessionController;
 use Phpguard\Laracheck\Http\Controllers\SettingsController;
 use Phpguard\Laracheck\Http\Controllers\WebVitalsController;
@@ -20,6 +21,7 @@ Route::get('/assets/{file}', AssetController::class)->name('asset');
 Route::get('/', OverviewController::class)->name('overview');
 Route::post('/install', InstallController::class)->name('install');
 Route::get('/search', SearchController::class)->name('search');
+Route::get('/security', SecurityController::class)->name('security');
 
 Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
 Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
