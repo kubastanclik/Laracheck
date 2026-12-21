@@ -13,7 +13,7 @@ class PruneCommand extends Command
     protected $description = 'Delete laracheck events older than the retention period (issues are kept)';
 
     private const TABLES = ['issue_events', 'request_events', 'query_events', 'outgoing_request_events',
-        'job_events', 'scheduled_task_events', 'notification_events', 'logs', 'security_events'];
+        'job_events', 'scheduled_task_events', 'notification_events', 'logs', 'security_events', 'broadcasts', 'websocket_connections'];
 
     public function handle(): int
     {

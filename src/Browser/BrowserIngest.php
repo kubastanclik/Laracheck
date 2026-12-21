@@ -70,6 +70,9 @@ class BrowserIngest
                     case 'vitals':
                         $this->vitals($id, $event, $userAgent, $skew, $nowMs);
                         break;
+                    case 'websocket':
+                        $this->websocket($id, $event, $skew, $nowMs);
+                        break;
                     case 'replay':
                         $bytes = $this->replay($id, $event);
                         $counts['replay_bytes'] += $bytes;
@@ -216,6 +219,63 @@ class BrowserIngest
             'path' => mb_substr(self::pathPattern($url), 0, 500),
             'url' => DatabaseStorage::str($url, 2048),
             'device' => preg_match('/Mobi|iPhone|Android.+Mobile|Windows Phone/i', (string) $userAgent) ? 'mobile' : 'desktop',
+            'occurred_at' => self::time(self::serverMs($event, $skew, $nowMs)),
+        ]);
+    }
+
+    /**
+     * One WebSocket connection of the page. The SDK sends its running totals again while it is open and
+     * once more when it closes: the row is created by the first report and updated by the next ones.
+     */
+    private function websocket(string $session, array $event, int $skew, int $nowMs): void
+    {
+        if (! config('laracheck.websockets.enabled', true)) {
+            return;
+        }
+
+        $client = self::uuid($event['id'] ?? null);
+        $url = is_string($event['url'] ?? null) && preg_match('#^wss?://#i', $event['url']) ? strtok($event['url'], '?#') : null;
+        if ($client === null || $url === null) {
+            return;
+        }
+
+        $ms = fn (string $key) => is_numeric($event[$key] ?? null) && $event[$key] > 0 ? min((int) $event[$key] + $skew, $nowMs) : null;
+        $count = fn (string $key, int $max) => max(0, min($max, (int) ($event[$key] ?? 0)));
+        $opened = $ms('opened_at');
+        $closed = $ms('closed_at');
+        $code = is_numeric($event['code'] ?? null) && $event['code'] >= 1000 && $event['code'] <= 4999 ? (int) $event['code'] : null;
+
+        $values = [
+            'opened_at' => $opened ? self::time($opened) : null,
+            'closed_at' => $closed ? self::time($closed) : null,
+            'duration_ms' => $opened && $closed ? max(0, $closed - $opened) : null,
+            'close_code' => $code,
+            'clean' => isset($event['clean']) ? (bool) $event['clean'] : null,
+            'failed' => (bool) ($event['failed'] ?? false),
+            'messages_in' => $count('messages_in', 4_000_000_000),
+            'messages_out' => $count('messages_out', 4_000_000_000),
+            'bytes_in' => $count('bytes_in', PHP_INT_MAX),
+            'bytes_out' => $count('bytes_out', PHP_INT_MAX),
+        ];
+
+        $existing = Db::table('websocket_connections')->where('session_id', $session)->where('client_id', $client)->first();
+        if ($existing) {
+            // totals only grow, and a report that arrives late must not reopen a closed connection
+            $update = array_filter($values, fn ($v) => $v !== null);
+            foreach (['messages_in', 'messages_out', 'bytes_in', 'bytes_out'] as $key) {
+                $update[$key] = max((int) $existing->{$key}, $values[$key]);
+            }
+            $update['failed'] = $values['failed'] || (bool) $existing->failed;
+            Db::table('websocket_connections')->where('id', $existing->id)->update($update);
+
+            return;
+        }
+
+        Db::table('websocket_connections')->insertOrIgnore($values + [
+            'session_id' => $session,
+            'client_id' => $client,
+            'host' => DatabaseStorage::str(parse_url($url, PHP_URL_HOST).(parse_url($url, PHP_URL_PORT) ? ':'.parse_url($url, PHP_URL_PORT) : ''), 255),
+            'url' => DatabaseStorage::str($url, 1024),
             'occurred_at' => self::time(self::serverMs($event, $skew, $nowMs)),
         ]);
     }

@@ -148,6 +148,16 @@ return [
         ],
     ],
 
+    /*
+     * "WebSockets" (beta): every event the app broadcasts (Reverb, Pusher, Ably...) with its channels, time
+     * and payload size, and the WebSocket connections the browser SDK sees on your pages: when they opened
+     * and closed, close codes, message counts and sizes. Never the content of a payload or a message, and
+     * WebSocket URLs are stored without their query string (it may carry an app key).
+     */
+    'websockets' => [
+        'enabled' => (bool) env('LARACHECK_WEBSOCKETS', true),
+    ],
+
     // Per request/job caps so a runaway loop can't produce megabytes of data.
     'max_queries_per_trace' => 500,
     'max_buffered_events' => 1000,

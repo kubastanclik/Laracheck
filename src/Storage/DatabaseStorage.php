@@ -23,6 +23,7 @@ class DatabaseStorage implements Storage
         'notification' => 'notification_events',
         'log' => 'logs',
         'security' => 'security_events',
+        'broadcast' => 'broadcasts',
     ];
 
     public function __construct(private IssueRecorder $issues) {}
@@ -234,6 +235,27 @@ class DatabaseStorage implements Storage
             'level' => $e['level'],
             'message' => self::str($e['message'], 4000),
             'context' => self::str($e['context'] ?? null, 8000),
+            'occurred_at' => self::time($e),
+        ];
+    }
+
+    private function rowBroadcast(array $e, array $meta): ?array
+    {
+        if (! is_string($e['event'] ?? null) || $e['event'] === '') {
+            return null;
+        }
+        $channels = array_values(array_filter(array_map(fn ($c) => is_scalar($c) ? (string) $c : null, (array) ($e['channels'] ?? []))));
+
+        return [
+            'event' => self::str($e['event'], 255),
+            'connection' => self::str($e['connection'] ?? null, 64),
+            'channels' => self::str(implode(',', $channels), 2048),
+            'channels_count' => min(65535, count($channels)),
+            'payload_bytes' => isset($e['payload_bytes']) ? max(0, (int) $e['payload_bytes']) : null,
+            'duration_ms' => (float) ($e['duration_ms'] ?? 0),
+            'failed' => (bool) ($e['failed'] ?? false),
+            'error' => self::str($e['error'] ?? null, 2000),
+            'environment' => $meta['environment'],
             'occurred_at' => self::time($e),
         ];
     }

@@ -48,6 +48,7 @@ class Injector
                 'data-mask-inputs' => ($replay['mask_all_inputs'] ?? true) ? '1' : '0',
                 'data-mask-text' => ($replay['mask_all_text'] ?? false) ? '1' : '0',
                 'data-release' => config('laracheck.release'),
+                'data-websockets' => config('laracheck.websockets.enabled', true) ? '1' : '0',
                 'nonce' => self::nonce(),
             ];
         } catch (Throwable) {

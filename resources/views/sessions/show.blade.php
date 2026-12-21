@@ -4,7 +4,7 @@
 @php
     $started = \Carbon\Carbon::parse($session->started_at);
     $duration = $started->diffInMilliseconds(\Carbon\Carbon::parse($session->last_seen_at));
-    $kinds = ['page' => I18n::t('Page view'), 'request' => I18n::t('Request'), 'error' => I18n::t('Error')];
+    $kinds = ['page' => I18n::t('Page view'), 'request' => I18n::t('Request'), 'error' => I18n::t('Error'), 'socket' => 'WebSocket'];
 @endphp
 <x-laracheck::layouts.app :title="I18n::t('Session')" :heading="Str::limit($session->entry_url, 90)" :crumbs="I18n::t('Sessions').' · '.$session->id">
     @if ($session->has_replay)
@@ -55,7 +55,7 @@
             @else
                 <ol class="timeline" data-timeline>
                     @foreach ($timeline as $item)
-                        <li class="tl-item tl-{{ $item['kind'] }}" data-at="{{ $item['at'] }}" data-kind="{{ $item['kind'] }}">
+                        <li class="tl-item tl-{{ $item['kind'] }} {{ ! empty($item['bad']) ? 'tl-bad' : '' }}" data-at="{{ $item['at'] }}" data-kind="{{ $item['kind'] }}">
                             <button type="button" class="tl-time" data-seek="{{ $item['at'] }}" title="{{ I18n::t('Jump to this moment') }}" @disabled(! $session->has_replay)>{{ Fmt::clock(max(0, $item['at'] - $origin)) }}</button>
                             <div class="min-w-0 grow">
                                 <div class="flex items-center gap-1.5">

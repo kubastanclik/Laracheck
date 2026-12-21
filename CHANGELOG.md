@@ -27,6 +27,13 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
   migration), together with failed and successful logins, registrations and reset links from Laravel's Auth events.
   Configure it under `laracheck.security` (`LARACHECK_SECURITY`, `LARACHECK_SECURITY_IGNORE_IPS`,
   `LARACHECK_SECURITY_AUTOMATION`, `LARACHECK_SECURITY_ALLOWED_HOSTS`, thresholds).
+- "WebSockets" page (beta), under Suspicious activity. Every broadcast (Reverb, Pusher, Ably...) is timed on its
+  way through the command bus, sent right away or by a queue worker: event, channels, payload size, failures. The
+  browser SDK notices the WebSocket connections pages open (Laravel Echo or any other client): when they connected,
+  close codes explained (Pusher protocol 4xxx included), message counts and sizes, also on the session timeline. The
+  page also shows the detected broadcasting setup and how `/broadcasting/auth` answers. Never the content of a payload
+  or a message; WebSocket URLs are kept without their query string. New tables `laracheck_broadcasts` and
+  `laracheck_websocket_connections` (run the migration), `LARACHECK_WEBSOCKETS=false` turns it off.
 
 ### Fixed
 - Sessions went missing when many visitors shared one IP (office network, reverse proxy): the ingest rate limit

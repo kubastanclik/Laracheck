@@ -14,6 +14,9 @@ class Navigation
             ['route' => 'laracheck.security', 'label' => 'Suspicious activity', 'active' => 'laracheck.security', 'badge' => 'Beta',
                 'keywords' => 'security attacks threats owasp brute force sql injection xss bezpieczeństwo',
                 'icon' => 'M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3zM12 8v4m0 3.5h.01'],
+            ['route' => 'laracheck.websockets', 'label' => 'WebSockets', 'active' => 'laracheck.websockets', 'badge' => 'Beta',
+                'keywords' => 'websocket broadcasting reverb pusher ably echo realtime channels',
+                'icon' => 'M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M2 9a15 15 0 0120 0M12 19.5h.01'],
             ['route' => 'laracheck.issues.index', 'label' => 'Issues', 'active' => 'laracheck.issues.*', 'keywords' => 'errors exceptions',
                 'icon' => 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z'],
             ['route' => 'laracheck.sessions.index', 'label' => 'Sessions', 'active' => 'laracheck.sessions.*', 'keywords' => 'replay browser frontend recordings users',
@@ -49,6 +52,7 @@ class Navigation
         return match ($item['label']) {
             'Overview' => I18n::t('Overview'),
             'Suspicious activity' => I18n::t('Suspicious activity'),
+            'WebSockets' => 'WebSockets',
             'Issues' => I18n::t('Issues'),
             'Sessions' => I18n::t('Sessions'),
             'Releases' => I18n::t('Releases'),

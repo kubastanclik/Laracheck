@@ -10,7 +10,9 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Phpguard\Laracheck\Browser\ReplayStore;
 use Phpguard\Laracheck\Support\Db;
+use Phpguard\Laracheck\Support\I18n;
 use Phpguard\Laracheck\Support\Period;
+use Phpguard\Laracheck\Websockets\CloseCodes;
 
 /** Browser sessions: what a user did, with the replay, page views, requests and errors on one timeline. */
 class SessionController extends Controller
@@ -85,7 +87,7 @@ class SessionController extends Controller
     }
 
     /**
-     * Page views, server requests and errors of the session, oldest first. "at" is the browser-clock
+     * Page views, server requests, errors and WebSocket connections of the session, oldest first. "at" is the browser-clock
      * time in ms, the same clock the replay uses, so every entry can seek the player.
      */
     private function timeline(object $session): array
@@ -131,6 +133,28 @@ class SessionController extends Controller
                 'detail' => json_decode((string) $error->payload, true)['exception']['message'] ?? $error->message,
                 'url' => route('laracheck.issues.show', [$error->issue_id, 'event' => $error->id]),
             ];
+        }
+
+        // WebSocket connections of the page: when they connected, and when (and why) they closed
+        $sockets = Db::table('websocket_connections')->where('session_id', $session->id)->orderBy('occurred_at')->limit(200)->get();
+        foreach ($sockets as $socket) {
+            if ($socket->opened_at) {
+                $items[] = [
+                    'kind' => 'socket', 'at' => $at($socket->opened_at), 'time' => $socket->opened_at,
+                    'title' => I18n::t('Connected to :host', ['host' => $socket->host]), 'detail' => $socket->url, 'url' => null,
+                ];
+            }
+            if ($socket->closed_at || ! $socket->opened_at) {
+                $bad = CloseCodes::isAbnormal($socket->close_code !== null ? (int) $socket->close_code : null, (bool) $socket->failed);
+                $items[] = [
+                    'kind' => 'socket', 'bad' => $bad, 'at' => $at($socket->closed_at ?? $socket->occurred_at), 'time' => $socket->closed_at ?? $socket->occurred_at,
+                    'title' => $socket->opened_at
+                        ? I18n::t('Disconnected from :host', ['host' => $socket->host]).($socket->close_code ? ' · '.$socket->close_code : '')
+                        : I18n::t('Could not connect to :host', ['host' => $socket->host]),
+                    'detail' => $socket->opened_at ? CloseCodes::label($socket->close_code !== null ? (int) $socket->close_code : null) : $socket->url,
+                    'url' => null,
+                ];
+            }
         }
 
         usort($items, fn ($a, $b) => $a['at'] <=> $b['at']);

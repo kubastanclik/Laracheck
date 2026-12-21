@@ -244,11 +244,14 @@
   .replay-marker-page { @apply bg-ink; }
   .replay-marker-request { @apply size-2 bg-faint; }
   .replay-marker-error { @apply z-10 size-3 bg-critical; }
+  .replay-marker-socket { @apply size-2 bg-accent; }
 
   /* session timeline */
   .timeline { @apply max-h-[620px] overflow-y-auto py-1; }
   .tl-item { @apply flex items-start gap-3 border-l-2 border-transparent px-4 py-2 transition-colors; }
   .tl-item.tl-error { @apply border-critical/60; }
+  .tl-item.tl-bad { @apply border-warning/70; }
+  .tl-bad .tl-kind { @apply text-warning; }
   .tl-item.is-current { @apply bg-accent/6; }
   .timeline:has(.is-past) .tl-item:not(.is-past) { @apply opacity-55; }
   .tl-time { @apply mt-px w-12 shrink-0 cursor-pointer rounded px-1 py-0.5 text-left font-mono text-[11.5px] text-faint tabular-nums transition hover:bg-sunken hover:text-ink disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-faint; }

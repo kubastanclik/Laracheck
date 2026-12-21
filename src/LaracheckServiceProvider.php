@@ -3,6 +3,7 @@
 namespace Phpguard\Laracheck;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Bus\Dispatcher as BusDispatcher;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\Connection;
@@ -28,6 +29,7 @@ use Phpguard\Laracheck\Support\ExceptionSerializer;
 use Phpguard\Laracheck\Support\Paths;
 use Phpguard\Laracheck\Support\RequestSerializer;
 use Phpguard\Laracheck\Support\Stats;
+use Phpguard\Laracheck\Websockets\TrackBroadcasts;
 use Throwable;
 
 class LaracheckServiceProvider extends ServiceProvider
@@ -99,6 +101,18 @@ class LaracheckServiceProvider extends ServiceProvider
                 $kernel->prependMiddleware(TrackRequest::class);
             }
         }
+
+        // Broadcasts (Reverb, Pusher, Ably...) run as BroadcastEvent commands on the bus: time them there,
+        // keeping whatever pipes the app set itself.
+        $this->callAfterResolving(BusDispatcher::class, function ($bus) {
+            if (! method_exists($bus, 'pipeThrough')) {
+                return;
+            }
+            $pipes = property_exists($bus, 'pipes') ? (fn () => $this->pipes)->call($bus) : [];
+            if (! in_array(TrackBroadcasts::class, $pipes, true)) {
+                $bus->pipeThrough([...$pipes, TrackBroadcasts::class]);
+            }
+        });
 
         // Octane: one trace per request.
         $this->app['events']->listen('Laravel\Octane\Events\RequestReceived', fn () => $this->app->make(Recorder::class)->startTrace());

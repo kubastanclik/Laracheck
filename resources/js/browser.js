@@ -26,6 +26,7 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
     maskInputs: d.maskInputs !== '0',
     maskText: d.maskText === '1',
     release: d.release || null,
+    websockets: d.websockets !== '0',
   };
 
   var KEY = 'laracheck:session';
@@ -113,6 +114,7 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
   }
 
   function payload() {
+    socketStats();
     var events = queue.splice(0);
     if (replayQueue.length) events.push({ type: 'replay', seq: replaySeq++, events: replayQueue.splice(0) });
     if (!events.length) return null;
@@ -270,6 +272,85 @@ import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 
   function safeJson(v) {
     try { return JSON.stringify(v).slice(0, 300); } catch (e) { return String(v); }
+  }
+
+  // ---- WebSockets (Laravel Echo with Reverb, Pusher, Ably... or any other): connections, close codes,
+  // message counts and sizes. Never the content of a message; URLs without their query string, which
+  // may carry an app key -----------------------------------------------------------------------------
+
+  var sockets = [];
+
+  function socketUrl(url) {
+    try { var u = new URL(String(url), location.href); return u.protocol + '//' + u.host + u.pathname; } catch (e) { return ''; }
+  }
+
+  function dataSize(data) {
+    if (typeof data === 'string') return data.length;
+    if (data && typeof data.byteLength === 'number') return data.byteLength;
+    if (data && typeof data.size === 'number') return data.size;
+    return 0;
+  }
+
+  function socketEvent(s) {
+    s.dirty = false;
+    return {
+      type: 'websocket', id: s.id, url: s.url, timestamp: s.created, opened_at: s.opened || undefined, closed_at: s.closed || undefined,
+      code: s.code, clean: s.clean, failed: s.failed, messages_in: s.inn, messages_out: s.out, bytes_in: s.bytesIn, bytes_out: s.bytesOut,
+    };
+  }
+
+  // open connections: their counters ride along with the next payload
+  function socketStats() {
+    sockets.forEach(function (s) { if (s.dirty) queue.push(socketEvent(s)); });
+    sockets = sockets.filter(function (s) { return !s.closed; });
+  }
+
+  function trackSocket(ws, url) {
+    var s = { id: uuid(), url: socketUrl(url), created: Date.now(), opened: 0, closed: 0, code: undefined, clean: undefined,
+      failed: false, inn: 0, out: 0, bytesIn: 0, bytesOut: 0, dirty: true };
+    if (!s.url) return;
+    var host = s.url.replace(/^wss?:\/\//, '').split('/')[0];
+    sockets.push(s);
+
+    ws.addEventListener('open', function () {
+      s.opened = Date.now(); s.dirty = true;
+      crumb('websocket', 'connected ' + host);
+      schedule(FLUSH_MS);
+    });
+    ws.addEventListener('message', function (e) {
+      s.inn++; s.bytesIn += dataSize(e.data);
+      if (!s.dirty) { s.dirty = true; schedule(60000); }
+    });
+    ws.addEventListener('error', function () {
+      s.failed = true; s.dirty = true;
+      crumb('websocket', 'error ' + host);
+    });
+    ws.addEventListener('close', function (e) {
+      s.closed = Date.now(); s.code = e.code; s.clean = !!e.wasClean; s.dirty = true;
+      if (!s.opened) s.failed = true;
+      crumb('websocket', 'closed ' + host + ' (' + e.code + ')');
+      schedule(e.code === 1000 || e.code === 1001 ? FLUSH_MS : 50);
+    });
+
+    var send = ws.send;
+    ws.send = function (data) {
+      var result = send.apply(ws, arguments); // throws while still connecting: then nothing was sent
+      s.out++; s.bytesOut += dataSize(data);
+      if (!s.dirty) { s.dirty = true; schedule(60000); }
+      return result;
+    };
+  }
+
+  if (cfg.websockets && window.WebSocket) {
+    var NativeWebSocket = window.WebSocket;
+    var TrackedWebSocket = function WebSocket(url, protocols) {
+      var ws = protocols === undefined ? new NativeWebSocket(url) : new NativeWebSocket(url, protocols);
+      try { trackSocket(ws, url); } catch (e) { /* never let monitoring break the page */ }
+      return ws;
+    };
+    TrackedWebSocket.prototype = NativeWebSocket.prototype;
+    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { TrackedWebSocket[k] = NativeWebSocket[k]; });
+    window.WebSocket = TrackedWebSocket;
   }
 
   // ---- page views (SPA navigations included) -----------------------------------------------------
