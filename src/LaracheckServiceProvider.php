@@ -23,6 +23,7 @@ use Phpguard\Laracheck\Browser\Injector;
 use Phpguard\Laracheck\Http\Middleware\ApplyPreferences;
 use Phpguard\Laracheck\Http\Middleware\Authorize;
 use Phpguard\Laracheck\Http\Middleware\TrackRequest;
+use Phpguard\Laracheck\Migrations\MigrationMonitor;
 use Phpguard\Laracheck\Storage\DatabaseStorage;
 use Phpguard\Laracheck\Storage\Storage;
 use Phpguard\Laracheck\Support\ExceptionSerializer;
@@ -48,6 +49,7 @@ class LaracheckServiceProvider extends ServiceProvider
             new RequestSerializer((array) $app['config']->get('laracheck')),
         ));
         $this->app->singleton(EventSubscriber::class);
+        $this->app->singleton(MigrationMonitor::class);
     }
 
     public function boot(): void
@@ -85,11 +87,13 @@ class LaracheckServiceProvider extends ServiceProvider
         }
 
         $this->app['events']->subscribe(EventSubscriber::class);
+        $this->app['events']->subscribe(MigrationMonitor::class);
 
         $this->callAfterResolving(ExceptionHandler::class, function ($handler) {
             if (method_exists($handler, 'reportable')) {
                 // Runs only for exceptions Laravel decides to report (respects dontReport / ShouldntReport).
                 $handler->reportable(function (Throwable $e) {
+                    $this->app->make(MigrationMonitor::class)->exception($e); // a migration that failed on older Laravel
                     $this->app->make(Recorder::class)->captureException($e, handled: false);
                 });
             }
@@ -118,7 +122,10 @@ class LaracheckServiceProvider extends ServiceProvider
         $this->app['events']->listen('Laravel\Octane\Events\RequestReceived', fn () => $this->app->make(Recorder::class)->startTrace());
 
         // Runs after the response was sent to the browser (fastcgi_finish_request), so users never wait for it.
-        $this->app->terminating(fn () => $this->app->make(Recorder::class)->flush());
+        $this->app->terminating(function () {
+            $this->app->make(MigrationMonitor::class)->terminating();
+            $this->app->make(Recorder::class)->flush();
+        });
     }
 
     private function registerRoutes(): void

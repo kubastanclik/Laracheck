@@ -34,6 +34,12 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
   page also shows the detected broadcasting setup and how `/broadcasting/auth` answers. Never the content of a payload
   or a message; WebSocket URLs are kept without their query string. New tables `laracheck_broadcasts` and
   `laracheck_websocket_connections` (run the migration), `LARACHECK_WEBSOCKETS=false` turns it off.
+- "Migrations" page (beta), under WebSockets. Every `php artisan migrate`, `migrate:rollback`, `fresh`, `refresh` and
+  `reset` (and migrations run from code) is recorded when it ends: command, status, release, user and server, and per
+  migration its time, query count, SQL with values replaced by `?` and the error that stopped it. Lists migrations
+  that are deployed but never ran and ones that ran but whose file is gone, flags rollbacks and resets (red in
+  production) and slow migrations (`LARACHECK_MIGRATIONS_SLOW_MS`, 10 s). Kept for a year at least. New tables
+  `laracheck_migration_runs` and `laracheck_migration_steps`; `LARACHECK_MIGRATIONS=false` turns it off.
 
 ### Fixed
 - Sessions went missing when many visitors shared one IP (office network, reverse proxy): the ingest rate limit

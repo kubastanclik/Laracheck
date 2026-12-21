@@ -49,6 +49,15 @@ class PruneCommand extends Command
             $this->line("{$table}: {$deleted}");
         }
 
+        // Migration history is small and worth keeping: a year at least.
+        $keep = now()->subDays(max($days, 365));
+        $runs = Db::table('migration_runs')->where('occurred_at', '<', $keep)->pluck('id');
+        foreach ($runs->chunk(500) as $ids) {
+            Db::table('migration_steps')->whereIn('run_id', $ids->all())->delete();
+            Db::table('migration_runs')->whereIn('id', $ids->all())->delete();
+        }
+        $this->line("migration_runs: {$runs->count()}");
+
         Db::table('alert_notifications')->where('created_at', '<', now()->subDays(max($days, 30)))->delete();
 
         return self::SUCCESS;

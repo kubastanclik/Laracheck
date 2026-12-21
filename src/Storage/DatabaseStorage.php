@@ -38,7 +38,8 @@ class DatabaseStorage implements Storage
 
         $rows = array_fill_keys(array_keys(self::TABLES), []);
 
-        if ($meta['release'] !== null && ($first = $batch['events'][0] ?? null) && is_array($first)) {
+        // a migrate run is part of deploying, not traffic of the new release: it does not mark a deploy
+        if ($meta['release'] !== null && ($first = $batch['events'][0] ?? null) && is_array($first) && ($first['type'] ?? null) !== 'migration_run') {
             $this->attempt(fn () => Deploys::seen($meta['release'], $meta['environment'], self::time($first)));
         }
 
@@ -56,6 +57,12 @@ class DatabaseStorage implements Storage
                         $this->attempt(fn () => Db::table('browser_sessions')->where('id', $session)->increment('errors_count'));
                     }
                 }
+
+                continue;
+            }
+
+            if ($event['type'] === 'migration_run') {
+                $this->attempt(fn () => $this->storeMigrationRun($event, $meta));
 
                 continue;
             }
@@ -237,6 +244,61 @@ class DatabaseStorage implements Storage
             'context' => self::str($e['context'] ?? null, 8000),
             'occurred_at' => self::time($e),
         ];
+    }
+
+    /** A migrate run with its migrations (see Migrations\MigrationMonitor). */
+    private function storeMigrationRun(array $e, array $meta): void
+    {
+        $id = self::uuid($e['id'] ?? null);
+        if ($id === null || ! in_array($e['method'] ?? null, ['up', 'down'], true)
+            || ! in_array($e['status'] ?? null, ['success', 'failed', 'nothing', 'interrupted'], true)) {
+            return;
+        }
+
+        $steps = [];
+        foreach (array_slice(array_filter((array) ($e['steps'] ?? []), 'is_array'), 0, 1000) as $step) {
+            if (! is_string($step['migration'] ?? null) || ! in_array($step['status'] ?? null, ['done', 'failed', 'skipped'], true)) {
+                continue;
+            }
+            $statements = array_values(array_filter((array) ($step['statements'] ?? []), 'is_string'));
+            $steps[] = [
+                'run_id' => $id,
+                'migration' => self::str($step['migration'], 255),
+                'method' => self::str($step['method'] ?? $e['method'], 8),
+                'status' => $step['status'],
+                'duration_ms' => isset($step['duration_ms']) ? (float) $step['duration_ms'] : null,
+                'queries' => max(0, (int) ($step['queries'] ?? 0)),
+                'query_ms' => (float) ($step['query_ms'] ?? 0),
+                'statements' => $statements ? self::str(json_encode($statements, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR), 30000) : null,
+                'error' => self::str($step['error'] ?? null, 4000),
+                'occurred_at' => self::time($step),
+            ];
+        }
+
+        Db::connection()->transaction(function () use ($e, $meta, $id, $steps) {
+            Db::table('migration_runs')->insert([
+                'id' => $id,
+                'trace_id' => self::traceId($e),
+                'command' => self::str($e['command'] ?? null, 64),
+                'method' => $e['method'],
+                'status' => $e['status'],
+                'pretend' => (bool) ($e['pretend'] ?? false),
+                'forced' => (bool) ($e['forced'] ?? false),
+                'migrations_count' => count(array_filter($steps, fn ($s) => $s['status'] !== 'skipped')),
+                'failed_migration' => self::str($e['failed_migration'] ?? null, 255),
+                'error' => self::str($e['error'] ?? null, 4000),
+                'duration_ms' => (float) ($e['duration_ms'] ?? 0),
+                'environment' => $meta['environment'],
+                'release' => $meta['release'],
+                'server' => $meta['server'],
+                'user' => self::str($e['user'] ?? null, 64),
+                'started_at' => self::time(['timestamp' => $e['started_at'] ?? null]),
+                'occurred_at' => self::time($e),
+            ]);
+            foreach (array_chunk($steps, 200) as $chunk) {
+                Db::table('migration_steps')->insert($chunk);
+            }
+        });
     }
 
     private function rowBroadcast(array $e, array $meta): ?array

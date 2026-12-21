@@ -158,6 +158,17 @@ return [
         'enabled' => (bool) env('LARACHECK_WEBSOCKETS', true),
     ],
 
+    /*
+     * "Migrations" (beta): every php artisan migrate, rollback, fresh, refresh and reset (and migrations
+     * run from code), with each migration's time, its SQL (values replaced by ?) and the error that stopped
+     * it. Also lists migrations that were deployed but never run. Kept for a year at least.
+     */
+    'migrations' => [
+        'enabled' => (bool) env('LARACHECK_MIGRATIONS', true),
+        // A migration running at least this long (ms) is listed as slow: on MySQL it may lock its table meanwhile.
+        'slow_ms' => (int) env('LARACHECK_MIGRATIONS_SLOW_MS', 10000),
+    ],
+
     // Per request/job caps so a runaway loop can't produce megabytes of data.
     'max_queries_per_trace' => 500,
     'max_buffered_events' => 1000,

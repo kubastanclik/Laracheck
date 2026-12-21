@@ -6,6 +6,7 @@ use Phpguard\Laracheck\Http\Controllers\AssetController;
 use Phpguard\Laracheck\Http\Controllers\InstallController;
 use Phpguard\Laracheck\Http\Controllers\IssueController;
 use Phpguard\Laracheck\Http\Controllers\LogController;
+use Phpguard\Laracheck\Http\Controllers\MigrationController;
 use Phpguard\Laracheck\Http\Controllers\MonitoringController;
 use Phpguard\Laracheck\Http\Controllers\OverviewController;
 use Phpguard\Laracheck\Http\Controllers\QueryController;
@@ -24,6 +25,7 @@ Route::post('/install', InstallController::class)->name('install');
 Route::get('/search', SearchController::class)->name('search');
 Route::get('/security', SecurityController::class)->name('security');
 Route::get('/websockets', WebsocketController::class)->name('websockets');
+Route::get('/migrations', MigrationController::class)->name('migrations');
 
 Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
 Route::post('/settings', [SettingsController::class, 'update'])->name('settings.update');
