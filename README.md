@@ -175,6 +175,8 @@ The dashboard is Blade views with Tailwind CSS v4, compiled to `resources/dist/l
 npm install && npm run build      # or: npm run watch (CSS only)
 ```
 
+**Overhead:** `php scripts/benchmark.php` serves the same route (50 SQL queries and 5 logs by default) without laracheck, with laracheck on a request left out by sampling, and on a recorded one, each in a fresh process, and prints the time added to each request and the time spent storing after the response. Options: `--requests=500 --queries=50 --logs=5 --rounds=3`. It uses in-memory SQLite, so the storing time is a lower bound.
+
 Dashboard texts are written in English in the views (`I18n::t('…')`), with Polish translations in `lang/pl.json`. A test makes sure every text has a translation.
 
 Tests:

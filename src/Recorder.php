@@ -57,6 +57,11 @@ class Recorder
 
     private bool $capturing = false;
 
+    /** Limits read once per unit of work: recordQuery() runs for every query and must stay cheap. */
+    private int $maxBreadcrumbs = 30;
+
+    private int $maxQueries = 500;
+
     /** Exceptions already captured; weak so finished exceptions can still be garbage-collected. */
     private \WeakMap $captured;
 
@@ -109,6 +114,8 @@ class Recorder
         $rate = (float) $this->config('sample_rate', 1.0);
         $this->sampled = $sampled ?? ($rate >= 1.0 || ($rate > 0.0 && mt_rand() / mt_getrandmax() < $rate));
         $this->breadcrumbs = [];
+        $this->maxBreadcrumbs = (int) $this->config('breadcrumbs', 30);
+        $this->maxQueries = (int) $this->config('max_queries_per_trace', 500);
         $this->queryCount = 0;
         $this->queryMs = 0.0;
         $this->cacheHits = 0;
@@ -328,7 +335,8 @@ class Recorder
         $this->queryMs += $ms;
         $this->addBreadcrumb('query', mb_substr($sql, 0, 500), ['ms' => round($ms, 2)]);
 
-        if ($this->queryCount > (int) $this->config('max_queries_per_trace', 500) || ! $this->recording()) {
+        // cheap checks first: a request left out by sampling stops here without reading the config
+        if ($this->queryCount > $this->maxQueries || ! $this->sampled || ! $this->active || ! $this->recording()) {
             return;
         }
 
@@ -389,9 +397,8 @@ class Recorder
             'timestamp' => microtime(true),
         ], fn ($v) => $v !== null);
 
-        $max = (int) $this->config('breadcrumbs', 30);
-        if (count($this->breadcrumbs) > $max) {
-            $this->breadcrumbs = array_slice($this->breadcrumbs, -$max);
+        if (count($this->breadcrumbs) > $this->maxBreadcrumbs) {
+            $this->breadcrumbs = array_slice($this->breadcrumbs, -$this->maxBreadcrumbs);
         }
     }
 

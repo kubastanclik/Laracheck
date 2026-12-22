@@ -7,6 +7,12 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 
 ## [Unreleased]
 
+### Changed
+- Lower overhead per request. A request left out by `LARACHECK_SAMPLE_RATE` no longer reads the config for every
+  SQL query, looks up the logged-in user or serializes log context that would be dropped anyway: about 0.45 µs per
+  query instead of 2.4 µs. A recorded request is cheaper too (about 3 µs per query instead of 5 µs). Breadcrumbs are
+  kept as before, so exceptions in requests that are not sampled still have their context.
+
 ## [0.2.1] - 2026-12-22
 
 ### Fixed
