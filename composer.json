@@ -1,6 +1,6 @@
 {
-    "name": "phpguard/laracheck",
-    "description": "Error tracking and performance monitoring that lives inside your Laravel app: exceptions, requests, SQL (N+1), outgoing HTTP, queues, scheduler, mail and alerts at /laracheck",
+    "name": "kubastanclik/laracheck",
+    "description": "Error tracking, performance monitoring and session replay that live inside your Laravel app: exceptions, JavaScript errors, requests, SQL (N+1), queues, scheduler, alerts, plus attack detection, WebSockets and migrations. No server, no API keys.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -8,8 +8,27 @@
         "monitoring",
         "error-tracking",
         "apm",
+        "performance",
+        "session-replay",
         "n-plus-one",
+        "web-vitals",
+        "security",
+        "websockets",
+        "migrations",
         "self-hosted"
+    ],
+    "homepage": "https://github.com/kubastanclik/Laracheck",
+    "support": {
+        "issues": "https://github.com/kubastanclik/Laracheck/issues",
+        "source": "https://github.com/kubastanclik/Laracheck",
+        "docs": "https://github.com/kubastanclik/Laracheck#readme"
+    },
+    "authors": [
+        {
+            "name": "Jakub Stanclik",
+            "homepage": "https://github.com/kubastanclik",
+            "role": "Developer"
+        }
     ],
     "require": {
         "php": "^8.2",

@@ -15,7 +15,7 @@ use Throwable;
  */
 class UpdateChecker
 {
-    public const PACKAGE = 'phpguard/laracheck';
+    public const PACKAGE = 'kubastanclik/laracheck';
 
     private const CACHE_KEY = 'laracheck:update-status';
 

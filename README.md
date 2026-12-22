@@ -1,20 +1,20 @@
 # laracheck
 
+[![Latest version](https://img.shields.io/packagist/v/kubastanclik/laracheck.svg)](https://packagist.org/packages/kubastanclik/laracheck)
+[![Tests](https://github.com/kubastanclik/Laracheck/actions/workflows/tests.yml/badge.svg)](https://github.com/kubastanclik/Laracheck/actions/workflows/tests.yml)
+[![PHP](https://img.shields.io/packagist/dependency-v/kubastanclik/laracheck/php.svg)](https://packagist.org/packages/kubastanclik/laracheck)
+[![License: MIT](https://img.shields.io/packagist/l/kubastanclik/laracheck.svg)](LICENSE)
+
 Error tracking and performance monitoring that installs **inside your Laravel app**. It covers what Sentry and Laravel Nightwatch give you, without a separate server, accounts or API keys. The dashboard lives at `https://your-app.com/laracheck` and the data goes into the database your app already uses.
 
 ## Installation
 
 ```bash
-composer require phpguard/laracheck
+composer require kubastanclik/laracheck
 php artisan laracheck:install     # creates the laracheck_* tables and prints the dashboard URL
 ```
 
-Until the package is on Packagist, add the repository to your app's `composer.json` first:
-
-```bash
-composer config repositories.laracheck vcs https://github.com/kubastanclik/Laracheck.git
-composer require phpguard/laracheck:dev-main
-```
+Requires PHP 8.2+ and Laravel 11, 12 or 13, on MySQL, MariaDB, PostgreSQL or SQLite.
 
 That's it. Locally (`APP_ENV=local`) the dashboard is open right away. If you skip `laracheck:install`, the dashboard offers to create the tables with one click.
 
@@ -58,6 +58,9 @@ Check that it works: `php artisan laracheck:test` stores a test exception.
 | **Settings** | Theme (system, light, dark), dashboard language (English by default, Polish) and editor, remembered per browser. A read-only view of the current configuration. Works on phones too. |
 | **Alerts** | E-mail, Slack, Discord or a webhook. Triggers: new issue, regression, error count, a spike of one issue, p95 response time, 5xx share, Web Vitals, slow SQL queries, queries to a given table, N+1, log messages, failed jobs, failed and missed scheduled tasks, a dead scheduler, failed HTTP calls, and failed mail and notifications. Filters: backend or frontend (JavaScript errors), message, route, table, SQL fragment, query duration, log level, job class, host. |
 | **Weekly digest** | An e-mail every week: errors, new issues, regressions, slowest endpoints, failed jobs and cron, compared with the week before. |
+| **Suspicious activity** (beta) | 52 predefined threats from the OWASP Top 10:2025, OWASP Automated Threats and beyond, found in the requests, logins and errors laracheck records: SQL injection, XSS, path traversal, SSRF, known CVE exploits (Laravel Ignition, PHPUnit…), web shells, `.env` probes, scanners, brute force, credential stuffing, account takeover, card testing, SMS pumping and more. Each finding names who, how often and the OWASP or CWE entry. Plus 14 checks of your configuration and security headers. It blocks nothing and is no WAF: findings are leads to check. |
+| **WebSockets** (beta) | Every broadcast (Reverb, Pusher, Ably…) with its channels, time, payload size and failures, how `/broadcasting/auth` answers, and the WebSocket connections your pages open: connects, disconnects and close codes in plain words, message counts, also on the session timeline. Never the content of a payload or a message. |
+| **Migrations** (beta) | Every `migrate`, `rollback`, `fresh`, `refresh` and `reset` with release, user and server, each migration's time and SQL (values replaced by `?`) and the error that stopped it. Migrations deployed but never run, rollbacks in production and slow migrations that may lock a table. |
 
 ## How it works
 
@@ -122,6 +125,13 @@ Everything works without configuration. The settings changed most often, in `.en
 | `LARACHECK_DIGEST_EMAILS` | – | Recipients of the weekly digest (comma separated). |
 | `LARACHECK_GITHUB_REPO` | – | `owner/repo` for the "Create GitHub issue" button. |
 | `LARACHECK_UPDATE_CHECK` | `true` | Check for new laracheck versions (only the package name is sent). |
+| `LARACHECK_SECURITY` | `true` | Suspicious activity: attack signatures in URLs, failed logins and the other security events. |
+| `LARACHECK_SECURITY_IGNORE_IPS` | – | IP addresses never recorded as suspicious (your own scanner or uptime monitor). |
+| `LARACHECK_SECURITY_AUTOMATION` | `true` | List scripted clients and headless browsers (outside `api/*`). Turn off when integrations call your web routes. |
+| `LARACHECK_SECURITY_ALLOWED_HOSTS` | – | Extra hosts `X-Forwarded-Host` may name (multi-domain apps). |
+| `LARACHECK_WEBSOCKETS` | `true` | Record broadcasts and the WebSocket connections the browser SDK sees. |
+| `LARACHECK_MIGRATIONS` | `true` | Record migration runs. |
+| `LARACHECK_MIGRATIONS_SLOW_MS` | `10000` | From how many ms a migration is listed as slow. |
 
 Full configuration: `php artisan vendor:publish --tag=laracheck-config`.
 
@@ -156,6 +166,8 @@ $store = Laracheck::fake();
 - One app, one dashboard. There is no view across several apps.
 
 ## Development
+
+**Quick live preview:** `scripts/demo.sh` sets up a fresh Laravel app next to the repository (`../laracheck-demo`) with laracheck linked to this folder. It adds example routes (errors, N+1, a slow endpoint, HTTP, mail, jobs, cron) and a `/demo/shop` page with JavaScript errors to click (every session is recorded), generates traffic and opens the dashboard. Running it again only adds more traffic. Another folder or port: `scripts/demo.sh ~/demo 8010`.
 
 The dashboard is Blade views with Tailwind CSS v4, compiled to `resources/dist/laracheck.css` (together with the Geist fonts). The scripts (`resources/js`: the browser SDK, the rrweb recorder and player, the dashboard script) are bundled by esbuild into `resources/dist`. The built files are committed, so apps installing the package don't need Node. After changing views, `resources/css` or `resources/js`:
 

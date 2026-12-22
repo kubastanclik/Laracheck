@@ -7,6 +7,15 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+First release on Packagist.
+
+### Changed
+- The Composer package is now `kubastanclik/laracheck` (the `phpguard` vendor on Packagist belongs to another
+  project). The PHP namespace stays `Phpguard\Laracheck`, so nothing changes in your code: only the
+  `composer require` line.
+
 ### Added
 - Session replays "only around errors" (Settings, or `LARACHECK_REPLAY_MODE=errors`): every session is recorded,
   recordings of sessions without an error are deleted when they end, the others keep only the seconds before and
@@ -72,3 +81,6 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 ### Added
 - First version: exceptions, requests, SQL with N+1 detection, outgoing HTTP, queues, scheduler,
   mail and notifications, alerts by e-mail, Slack, Discord and webhooks.
+
+[Unreleased]: https://github.com/kubastanclik/Laracheck/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kubastanclik/Laracheck/releases/tag/v0.2.0

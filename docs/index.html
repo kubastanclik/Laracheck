@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Laracheck · Error tracking, performance and session replay inside your Laravel app</title>
-    <meta name="description" content="One Composer package adds error tracking, performance monitoring and session replays to your Laravel app. No servers, no API keys, your data stays in your database.">
+    <meta name="description" content="One Composer package adds error tracking, performance monitoring, session replays, attack detection and WebSocket monitoring to your Laravel app. No servers, no API keys, your data stays in your database.">
     <meta name="theme-color" content="#0d0d10">
     <meta property="og:title" content="Laracheck">
     <meta property="og:description" content="Errors, performance and session replays, inside your Laravel app.">
@@ -231,6 +231,7 @@
         .group:first-child { background: radial-gradient(90% 120% at 0% 0%, rgb(240 56 30 / .12), transparent 55%), var(--surface); }
         .group > h3 { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; letter-spacing: -0.02em; }
         .group > h3 i { color: var(--red); font-size: 22px; }
+        .group > h3 .beta { margin-left: 2px; }
         .group ul { margin: 22px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; }
         .group li { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; align-content: start; }
         .group li > i { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-s);
@@ -243,6 +244,77 @@
             .workflow-intro { position: static; }
         }
         @media (max-width: 640px) { .group ul { grid-template-columns: 1fr; } .group { padding: 22px; } }
+
+        /* security (beta): findings next to the catalog */
+        .security-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: stretch; }
+        .beta { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; margin-left: 10px; vertical-align: middle;
+            border-radius: 999px; border: 1px solid rgb(240 56 30 / .45); color: var(--red-soft); font: 600 12px/1 'Geist', sans-serif;
+            letter-spacing: .06em; text-transform: uppercase; }
+        .panel { border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--surface); overflow: hidden; }
+        .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px;
+            border-bottom: 1px solid var(--line-soft); font-size: 14px; color: var(--muted); }
+        .panel-head strong { color: var(--ink); font-weight: 580; }
+        .findings { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .findings td { padding: 13px 22px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+        .findings tr:last-child td { border-bottom: 0; }
+        .findings .what strong { display: block; font-weight: 560; }
+        .findings .what span { display: block; margin-top: 2px; color: var(--faint); font-size: 12.5px; }
+        .findings .src { font-family: 'Geist Mono', monospace; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+        .findings .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 560; }
+        .sev { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 560; white-space: nowrap; }
+        .sev::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .sev-critical { color: #ff7a66; background: rgb(240 56 30 / .16); }
+        .sev-high { color: var(--red-soft); background: rgb(240 56 30 / .1); }
+        .sev-medium { color: #f2b45a; background: rgb(242 180 90 / .1); }
+        .sev-low { color: #8fb4ff; background: rgb(143 180 255 / .1); }
+        .catalog { list-style: none; margin: 0; padding: 8px 0; }
+        .catalog li { display: grid; grid-template-columns: 36px 1fr auto; column-gap: 14px; align-items: center; padding: 12px 22px; }
+        .catalog li > i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-s);
+            background: var(--sunken); border: 1px solid var(--line-soft); color: var(--red-soft); font-size: 18px; grid-row: span 2; }
+        .catalog strong { font-weight: 560; font-size: 15px; }
+        .catalog p { grid-column: 2; color: var(--faint); font-size: 13px; line-height: 1.45; }
+        .catalog .count { grid-row: 1 / span 2; grid-column: 3; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13.5px; }
+        .catalog .count b { color: var(--ink); font-size: 18px; font-weight: 620; margin-right: 4px; }
+        .catalog .top10 { background: radial-gradient(100% 140% at 0% 0%, rgb(240 56 30 / .1), transparent 60%); }
+        .threat-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; padding: 0; list-style: none; }
+        .threat-tags li { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+            color: var(--muted); font-size: 13.5px; }
+        .security-note { margin-top: 22px; color: var(--faint); font-size: 14px; max-width: 80ch; }
+        @media (max-width: 980px) { .security-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 640px) {
+            .findings td { padding: 12px 14px; }
+            .findings .src { display: none; }
+        }
+
+        /* realtime (beta): a session timeline where the socket drops right before the error */
+        .realtime-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+        .realtime-grid h2 { font-size: clamp(2rem, 3.6vw, 3.1rem); }
+        .realtime-grid .intro > p { margin-top: 18px; color: var(--muted); font-size: 1.08rem; max-width: 44ch; }
+        .points { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+        .points li { display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; }
+        .points li > i { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-s);
+            background: var(--sunken); border: 1px solid var(--line-soft); color: var(--red-soft); font-size: 18px; }
+        .points strong { font-weight: 580; font-size: 15.5px; }
+        .points p { margin-top: 2px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+        .points code { font-size: .86em; color: var(--red-soft); }
+        .tl { list-style: none; margin: 0; padding: 10px 0; }
+        .tl li { display: grid; grid-template-columns: 52px 1fr; gap: 14px; padding: 10px 22px; border-left: 2px solid transparent; }
+        .tl .t { font-family: 'Geist Mono', monospace; font-size: 12.5px; color: var(--faint); padding-top: 2px; }
+        .tl .k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+        .tl .m { font-size: 14px; margin-top: 1px; }
+        .tl .d { font-size: 12.5px; color: var(--faint); margin-top: 1px; }
+        .tl li.warn { border-left-color: rgb(242 180 90 / .7); background: rgb(242 180 90 / .05); }
+        .tl li.warn .k { color: #f2b45a; }
+        .tl li.err { border-left-color: rgb(240 56 30 / .7); background: rgb(240 56 30 / .06); }
+        .tl li.err .k, .tl li.err .m { color: var(--red-soft); }
+        .rt-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-soft); }
+        .rt-stats div { padding: 16px 22px; }
+        .rt-stats div + div { border-left: 1px solid var(--line-soft); }
+        .rt-stats span { display: block; font-size: 12.5px; color: var(--faint); }
+        .rt-stats b { display: block; margin-top: 2px; font-size: 1.35rem; font-weight: 620; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+        .rt-stats b.bad { color: var(--red-soft); }
+        @media (max-width: 980px) { .realtime-grid { grid-template-columns: 1fr; gap: 40px; } }
+        @media (max-width: 560px) { .rt-stats { grid-template-columns: 1fr; } .rt-stats div + div { border-left: 0; border-top: 1px solid var(--line-soft); } }
 
         /* privacy manifesto */
         .manifesto { border-top: 1px solid var(--line-soft); }
@@ -273,9 +345,6 @@
             background: var(--sunken); color: var(--muted); font: 500 13px 'Geist', sans-serif; cursor: pointer; transition: color .2s, border-color .2s; }
         .copy:hover { color: var(--ink); border-color: #3a3a43; }
         .copy.done { color: var(--red-soft); border-color: var(--red-deep); }
-        details.pre-release { border: 1px dashed var(--line); border-radius: var(--radius-l); padding: 16px 20px; color: var(--muted); font-size: 15px; }
-        details.pre-release summary { cursor: pointer; color: var(--ink); }
-        details.pre-release pre { margin: 14px 0 4px; font-size: 14px; overflow-x: auto; color: var(--ink); }
         @media (max-width: 980px) { .install-grid { grid-template-columns: 1fr; gap: 40px; } }
 
         /* footer */
@@ -309,6 +378,8 @@
             <a href="#features">Features</a>
             <a href="#how">How it links</a>
             <a href="#workflow">Workflow</a>
+            <a href="#security">Security</a>
+            <a href="#realtime">Realtime</a>
             <a href="#privacy">Privacy</a>
             <a href="#install">Install</a>
         </nav>
@@ -459,6 +530,15 @@
                     </ul>
                 </article>
                 <article class="group in-view" style="--i:2">
+                    <h3><i class="ph ph-database" aria-hidden="true"></i>Deploy without surprises<span class="beta">Beta</span></h3>
+                    <ul>
+                        <li><i class="ph ph-list-checks" aria-hidden="true"></i><strong>Every migrate, recorded</strong><p>Migrate, rollback, fresh and reset with release, user and server, and each migration's time and SQL.</p></li>
+                        <li><i class="ph ph-hourglass-medium" aria-hidden="true"></i><strong>Pending after a deploy</strong><p>Migrations shipped with the code but never run, before the code that needs them breaks.</p></li>
+                        <li><i class="ph ph-x-circle" aria-hidden="true"></i><strong>Why it failed</strong><p>The migration that stopped the run, its error and the statements it got through.</p></li>
+                        <li><i class="ph ph-warning" aria-hidden="true"></i><strong>Risky runs flagged</strong><p>Rollbacks and resets in production, and slow migrations that may lock a table.</p></li>
+                    </ul>
+                </article>
+                <article class="group in-view" style="--i:3">
                     <h3><i class="ph ph-bell-ringing" aria-hidden="true"></i>Hear about it first</h3>
                     <ul>
                         <li><i class="ph ph-funnel" aria-hidden="true"></i><strong>Alerts with filters</strong><p>Slow queries on one table, N+1, 5xx rate, frontend-only errors, log messages or Web Vitals.</p></li>
@@ -467,6 +547,86 @@
                         <li><i class="ph ph-chat-circle-dots" aria-hidden="true"></i><strong>Where your team is</strong><p>E-mail, Slack, Discord or any webhook, with a pause after each alert.</p></li>
                     </ul>
                 </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="block" id="security" aria-labelledby="security-title">
+        <div class="wrap">
+            <div class="block-head in-view">
+                <h2 id="security-title">Spot the attack before it becomes an incident.<span class="beta">Beta</span></h2>
+                <p>52 predefined threats, from the OWASP Top 10:2025 and well beyond it, checked against the requests, logins and errors Laracheck already records. Every finding says who, how often and which OWASP or CWE entry it is.</p>
+            </div>
+
+            <div class="security-grid">
+                <div class="panel in-view" role="img" aria-label="Example findings: an account takeover, SQL injection attempts, a Laravel Ignition exploit, credential stuffing, card testing, Host header poisoning, object enumeration and botnet probes">
+                    <div class="panel-head"><strong>Findings</strong><span>example · last 24 hours</span></div>
+                    <table class="findings">
+                        <tbody>
+                        <tr><td><span class="sev sev-critical">Critical</span></td><td class="what"><strong>Account takeover</strong><span>Logged in from 203.0.113.9 after 38 failed attempts</span></td><td class="src">ceo@shop.test</td><td class="n">38</td></tr>
+                        <tr><td><span class="sev sev-high">High</span></td><td class="what"><strong>SQL injection attempts</strong><span>GET /products?id=1 UNION SELECT … → 500</span></td><td class="src">198.51.100.23</td><td class="n">142</td></tr>
+                        <tr><td><span class="sev sev-high">High</span></td><td class="what"><strong>Known CVE exploits</strong><span>POST /_ignition/execute-solution · CVE-2021-3129</span></td><td class="src">192.0.2.77</td><td class="n">6</td></tr>
+                        <tr><td><span class="sev sev-high">High</span></td><td class="what"><strong>Credential stuffing</strong><span>27 accounts tried · OAT-008</span></td><td class="src">203.0.113.61</td><td class="n">311</td></tr>
+                        <tr><td><span class="sev sev-high">High</span></td><td class="what"><strong>Card testing</strong><span>Declined payments at the payment provider · OAT-001</span></td><td class="src">api.stripe.com</td><td class="n">64</td></tr>
+                        <tr><td><span class="sev sev-medium">Medium</span></td><td class="what"><strong>Host header poisoning</strong><span>POST /forgot-password · X-Forwarded-Host: evil.example</span></td><td class="src">198.51.100.4</td><td class="n">3</td></tr>
+                        <tr><td><span class="sev sev-medium">Medium</span></td><td class="what"><strong>Object enumeration</strong><span>GET orders/{order} · 1,240 different IDs</span></td><td class="src">203.0.113.200</td><td class="n">1,240</td></tr>
+                        <tr><td><span class="sev sev-low">Low</span></td><td class="what"><strong>Botnet and infrastructure probes</strong><span>/HNAP1, /GponForm/diag_Form, /actuator/env</span></td><td class="src">192.0.2.140</td><td class="n">19</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="panel in-view" style="--i:1">
+                    <div class="panel-head"><strong>Threat catalog</strong><span>52 checks</span></div>
+                    <ul class="catalog">
+                        <li class="top10"><i class="ph ph-shield-warning" aria-hidden="true"></i><strong>OWASP Top 10:2025</strong><span class="count"><b>17</b></span><p>Injection, XSS, path traversal, SSRF, brute force, credential stuffing, exposed files, scanners</p></li>
+                        <li><i class="ph ph-bug-beetle" aria-hidden="true"></i><strong>Exploits and reconnaissance</strong><span class="count"><b>5</b></span><p>Known CVEs, web shells, botnet and CMS probes, GraphQL introspection</p></li>
+                        <li><i class="ph ph-syringe" aria-hidden="true"></i><strong>Other injection attacks</strong><span class="count"><b>9</b></span><p>SSTI, XXE, NoSQL, LDAP, CRLF, deserialization, prototype pollution</p></li>
+                        <li><i class="ph ph-arrows-split" aria-hidden="true"></i><strong>Request tampering</strong><span class="count"><b>8</b></span><p>Open redirects, Host header poisoning, spoofed IPs, unsigned JWTs, PHP uploads</p></li>
+                        <li><i class="ph ph-user-focus" aria-hidden="true"></i><strong>Accounts and sessions</strong><span class="count"><b>5</b></span><p>Account takeover, 2FA guessing, fake sign-ups, password reset abuse</p></li>
+                        <li><i class="ph ph-credit-card" aria-hidden="true"></i><strong>Abuse and fraud</strong><span class="count"><b>8</b></span><p>Card testing, SMS pumping, mail and request floods, ID enumeration</p></li>
+                        <li><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><strong>Configuration and headers</strong><span class="count"><b>14</b></span><p>Debug mode and Debugbar in production, cookies, CORS, HSTS, CSP</p></li>
+                    </ul>
+                </div>
+            </div>
+
+            <ul class="threat-tags in-view" aria-label="Some of the threats">
+                <li>SQL injection</li><li>XSS</li><li>Log4Shell</li><li>Laravel Ignition RCE</li><li>PHPUnit eval-stdin</li><li>Path traversal</li>
+                <li>SSRF to cloud metadata</li><li>.env and .git probes</li><li>Web shells</li><li>Template injection</li><li>XXE</li><li>NoSQL injection</li>
+                <li>Insecure deserialization</li><li>Open redirect</li><li>Host header poisoning</li><li>JWT alg: none</li><li>Malicious uploads</li>
+                <li>Brute force</li><li>Credential stuffing</li><li>Account takeover</li><li>2FA code guessing</li><li>Card testing</li><li>SMS pumping</li>
+                <li>Request floods</li><li>Object enumeration</li><li>Vulnerability scanners</li>
+            </ul>
+            <p class="security-note in-view">Security events are kept for every request, whatever the sample rate. The checks are heuristics: they block nothing and are no substitute for a WAF, but they tell you where to look.</p>
+        </div>
+    </section>
+
+    <section class="block" id="realtime" aria-labelledby="realtime-title">
+        <div class="wrap realtime-grid">
+            <div class="intro in-view">
+                <h2 id="realtime-title">Real-time features, watched too.<span class="beta">Beta</span></h2>
+                <p>Laracheck reads your broadcasting setup on its own. If the app talks over WebSockets with Reverb, Pusher or Ably, broadcasts and live connections get a dashboard of their own, with nothing to configure.</p>
+                <ul class="points">
+                    <li><i class="ph ph-broadcast" aria-hidden="true"></i><strong>Every broadcast, timed</strong><p>Event, channels, payload size and failures, sent right away or by a queue worker.</p></li>
+                    <li><i class="ph ph-plugs" aria-hidden="true"></i><strong>Connections as browsers see them</strong><p>Connects, disconnects and close codes in plain words, Pusher's <code>4xxx</code> codes included, with message counts and sizes.</p></li>
+                    <li><i class="ph ph-key" aria-hidden="true"></i><strong>Channel authorization</strong><p>How <code>/broadcasting/auth</code> answers, and how often it says no.</p></li>
+                    <li><i class="ph ph-lock-simple" aria-hidden="true"></i><strong>Metadata only</strong><p>Never the content of a payload or a message. Socket URLs are stored without their query string.</p></li>
+                </ul>
+            </div>
+
+            <div class="panel in-view" style="--i:1" role="img" aria-label="Example session timeline: the WebSocket connection drops with code 1006 two seconds before a JavaScript error">
+                <div class="panel-head"><strong>Session timeline</strong><span>example</span></div>
+                <ol class="tl">
+                    <li><span class="t">0:00</span><div><div class="k">Page view</div><div class="m">Orders · /orders/1842</div></div></li>
+                    <li><span class="t">0:01</span><div><div class="k">WebSocket</div><div class="m">Connected to ws.shop.test</div><div class="d">wss://ws.shop.test/app/…</div></div></li>
+                    <li><span class="t">2:47</span><div><div class="k">Request</div><div class="m">POST /orders/1842/refund · 200</div></div></li>
+                    <li class="warn"><span class="t">2:49</span><div><div class="k">WebSocket</div><div class="m">Disconnected from ws.shop.test · 1006</div><div class="d">Connection lost</div></div></li>
+                    <li class="err"><span class="t">2:51</span><div><div class="k">Error · JavaScript</div><div class="m">TypeError: order.refund is undefined</div><div class="d">resources/js/orders.js:88</div></div></li>
+                </ol>
+                <div class="rt-stats">
+                    <div><span>Broadcasts</span><b>12,480</b></div>
+                    <div><span>Broadcast p95</span><b>14 ms</b></div>
+                    <div><span>Abnormal disconnects</span><b class="bad">37</b></div>
+                </div>
             </div>
         </div>
     </section>
@@ -495,8 +655,8 @@
             </div>
             <div class="steps">
                 <div class="cmd in-view">
-                    <div class="cmd-head"><span>Require the package</span><button class="copy" type="button" data-copy="composer require phpguard/laracheck"><i class="ph ph-copy" aria-hidden="true"></i>Copy</button></div>
-                    <pre><span class="p">$ </span>composer require phpguard/laracheck</pre>
+                    <div class="cmd-head"><span>Require the package</span><button class="copy" type="button" data-copy="composer require kubastanclik/laracheck"><i class="ph ph-copy" aria-hidden="true"></i>Copy</button></div>
+                    <pre><span class="p">$ </span>composer require kubastanclik/laracheck</pre>
                 </div>
                 <div class="cmd in-view" style="--i:1">
                     <div class="cmd-head"><span>Create the tables</span><button class="copy" type="button" data-copy="php artisan laracheck:install"><i class="ph ph-copy" aria-hidden="true"></i>Copy</button></div>
@@ -509,11 +669,6 @@
                     <pre><span class="p">$ </span>php artisan laracheck:deploy  <span class="c"># after each deploy</span>
 <span class="p">$ </span>php artisan laracheck:update  <span class="c"># new laracheck version</span></pre>
                 </div>
-                <details class="pre-release in-view" style="--i:3">
-                    <summary>Not on Packagist yet? Install from GitHub</summary>
-                    <pre>composer config repositories.laracheck vcs https://github.com/kubastanclik/Laracheck.git
-composer require phpguard/laracheck:dev-main</pre>
-                </details>
             </div>
         </div>
     </section>
@@ -524,7 +679,7 @@ composer require phpguard/laracheck:dev-main</pre>
         <div class="footer-top">
             <div class="pitch">
                 <h3 style="font-size:1.6rem">Monitoring you install, not subscribe to.</h3>
-                <p>Error tracking, performance and session replay for Laravel. Open source under the MIT license.</p>
+                <p>Error tracking, performance, session replay and attack detection for Laravel. Open source under the MIT license.</p>
                 <a class="btn btn-red" href="#install">Install</a>
             </div>
             <div>
@@ -536,6 +691,9 @@ composer require phpguard/laracheck:dev-main</pre>
                     <li><a href="#workflow">Releases and deploys</a></li>
                     <li><a href="#workflow">Core Web Vitals</a></li>
                     <li><a href="#workflow">Alerts</a></li>
+                    <li><a href="#security">Suspicious activity</a></li>
+                    <li><a href="#realtime">WebSockets</a></li>
+                    <li><a href="#workflow">Migrations</a></li>
                     <li><a href="#privacy">Privacy</a></li>
                 </ul>
             </div>
@@ -543,6 +701,7 @@ composer require phpguard/laracheck:dev-main</pre>
                 <h4>Project</h4>
                 <ul>
                     <li><a href="https://github.com/kubastanclik/Laracheck">GitHub repository</a></li>
+                    <li><a href="https://packagist.org/packages/kubastanclik/laracheck">Packagist</a></li>
                     <li><a href="https://github.com/kubastanclik/Laracheck#readme">Documentation</a></li>
                     <li><a href="https://github.com/kubastanclik/Laracheck/issues">Report a bug</a></li>
                 </ul>

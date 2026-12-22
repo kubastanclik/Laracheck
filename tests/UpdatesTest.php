@@ -10,7 +10,7 @@ use Phpguard\Laracheck\Updates\UpdateChecker;
 
 class UpdatesTest extends TestCase
 {
-    private const PACKAGIST = 'https://repo.packagist.org/p2/phpguard/laracheck.json';
+    private const PACKAGIST = 'https://repo.packagist.org/p2/kubastanclik/laracheck.json';
 
     private const GITHUB = 'https://api.github.com/repos/kubastanclik/Laracheck/releases*';
 
@@ -29,7 +29,7 @@ class UpdatesTest extends TestCase
     {
         Http::fake([
             self::PACKAGIST => $onPackagist
-                ? Http::response(['packages' => ['phpguard/laracheck' => [
+                ? Http::response(['packages' => ['kubastanclik/laracheck' => [
                     ['version' => 'v1.3.0-beta.1'], ['version' => 'v1.2.0'], ['version' => 'v1.1.0'], ['version' => 'v1.0.0'],
                 ]]])
                 : Http::response('', 404),
@@ -136,7 +136,7 @@ class UpdatesTest extends TestCase
 
         $this->artisan('laracheck:update --force')->assertSuccessful();
 
-        Process::assertRanTimes(fn ($process) => str_contains(implode(' ', (array) $process->command), 'composer') && str_contains(implode(' ', (array) $process->command), 'update phpguard/laracheck'), 1);
+        Process::assertRanTimes(fn ($process) => str_contains(implode(' ', (array) $process->command), 'composer') && str_contains(implode(' ', (array) $process->command), 'update kubastanclik/laracheck'), 1);
         Process::assertRan(fn ($process) => str_contains(implode(' ', (array) $process->command), 'laracheck:install'));
         Process::assertRan(fn ($process) => str_contains(implode(' ', (array) $process->command), 'view:clear'));
         Process::assertRan(fn ($process) => str_contains(implode(' ', (array) $process->command), 'laracheck:test'));

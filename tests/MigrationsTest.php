@@ -32,8 +32,9 @@ class MigrationsTest extends TestCase
         $this->assertSame(['2026_01_01_000000_create_widgets_table', 'done'], [$step->migration, $step->status]);
         $this->assertGreaterThanOrEqual(2, (int) $step->queries);
         $statements = json_decode($step->statements, true);
-        $this->assertStringContainsString('create table "widgets"', $statements[0]);
-        $this->assertSame('insert into "widgets" ("name") values (?)', $statements[1]);
+        // quoting differs per database: "widgets" (SQLite, PostgreSQL), `widgets` (MySQL)
+        $this->assertMatchesRegularExpression('/^create table ["`]widgets["`]/', $statements[0]);
+        $this->assertMatchesRegularExpression('/^insert into ["`]widgets["`] \\(["`]name["`]\\) values \\(\\?\\)$/', $statements[1]);
         $this->assertStringNotContainsString('secret-widget-name', $step->statements);
         $this->assertNotNull($step->duration_ms);
     }

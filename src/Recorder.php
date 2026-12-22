@@ -20,7 +20,7 @@ use Throwable;
  */
 class Recorder
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
 
     private string $traceId;
 
@@ -168,10 +168,19 @@ class Recorder
         return false;
     }
 
+    /**
+     * Whether record() would keep an event now. Callers check it before building an expensive event (a
+     * backtrace per query, the user lookup), so requests left out by sample_rate cost next to nothing.
+     */
+    public function recording(bool $always = false): bool
+    {
+        return ! $this->storing && $this->enabled() && ($always || ($this->sampled && $this->active));
+    }
+
     /** Low-level: add an event to the buffer under the current trace. */
     public function record(array $event, bool $always = false): void
     {
-        if ($this->storing || ! $this->enabled() || (! $always && (! $this->sampled || ! $this->active))) {
+        if (! $this->recording($always)) {
             return;
         }
 
@@ -234,6 +243,10 @@ class Recorder
 
     public function recordRequest(Request $request, int $status): void
     {
+        if (! $this->recording()) {
+            return;
+        }
+
         $this->record([
             'type' => 'request',
             'method' => $request->getMethod(),
@@ -315,7 +328,7 @@ class Recorder
         $this->queryMs += $ms;
         $this->addBreadcrumb('query', mb_substr($sql, 0, 500), ['ms' => round($ms, 2)]);
 
-        if ($this->queryCount > (int) $this->config('max_queries_per_trace', 500)) {
+        if ($this->queryCount > (int) $this->config('max_queries_per_trace', 500) || ! $this->recording()) {
             return;
         }
 
@@ -335,7 +348,8 @@ class Recorder
     {
         $rank = array_search(strtolower($level), self::LOG_LEVELS, true);
         $minimum = array_search((string) $this->config('logs.level', 'info'), self::LOG_LEVELS, true);
-        if ($this->storing || $this->capturing || ! $this->config('logs.enabled', true) || $rank === false || $rank < (int) $minimum) {
+        if ($this->storing || $this->capturing || ! $this->config('logs.enabled', true) || $rank === false || $rank < (int) $minimum
+            || ! $this->recording(always: $rank >= 3)) {
             return;
         }
 
