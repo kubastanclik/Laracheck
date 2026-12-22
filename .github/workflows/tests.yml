@@ -27,7 +27,7 @@ jobs:
           - { php: '8.2', laravel: '13' } # Laravel 13 needs PHP 8.3
           - { php: '8.5', laravel: '11' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -36,7 +36,9 @@ jobs:
           coverage: none
 
       - run: composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-update --no-interaction
-      - run: composer update --prefer-dist --no-interaction --no-progress
+      # Every Laravel 11 release now has security advisories (its security support ended in March 2026), so
+      # Composer refuses to install one by default. Apps still on 11 have their own lock file; test it anyway.
+      - run: composer update --prefer-dist --no-interaction --no-progress ${{ matrix.laravel == '11' && '--no-security-blocking' || '' }}
       - run: vendor/bin/phpunit
 
   databases:
@@ -66,7 +68,7 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd="pg_isready -U laracheck" --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -84,8 +86,8 @@ jobs:
     name: Built assets
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

@@ -69,7 +69,14 @@ class MigrationMonitor
     public function commandFinished(CommandFinished $event): void
     {
         if ($this->run !== null) {
-            $this->finish($event->exitCode === 0 ? 'success' : 'failed');
+            if ($event->exitCode === 0 || $this->run['error'] !== null) {
+                $this->finish($event->exitCode === 0 ? 'success' : 'failed');
+            } else {
+                // Laravel < 13 has no MigrationFailed event: the exception is reported only after this
+                // event, by the console kernel. Keep the run until then (or until the process ends).
+                $this->run['status'] = 'failed';
+                $this->run['awaiting_error'] = true;
+            }
         }
         if (str_starts_with((string) $event->command, 'migrate')) {
             $this->command = null;
@@ -82,7 +89,7 @@ class MigrationMonitor
             return;
         }
         if ($this->run !== null) {
-            $this->finish('success'); // migrate:refresh: the "down" half ended without its own event
+            $this->finish('success'); // migrate:refresh: the "down" half ended without its own event (a failed run stays failed)
         }
 
         $options = property_exists($event, 'options') ? (array) $event->options : [];
@@ -96,6 +103,7 @@ class MigrationMonitor
             'steps' => [],
             'status' => null,
             'error' => null,
+            'awaiting_error' => false,
         ];
         $this->step = null;
     }
@@ -160,7 +168,7 @@ class MigrationMonitor
 
     public function migrationFailed(object $event): void
     {
-        $this->exception($event->exception ?? null);
+        $this->failed($event->exception ?? null);
     }
 
     public function migrationSkipped(object $event): void
@@ -171,10 +179,24 @@ class MigrationMonitor
         }
     }
 
-    /** The exception that stopped the run (MigrationFailed, or reported by the app on older Laravel). */
+    /**
+     * An exception reported by the app. Only taken as the run's error on Laravel < 13, after the migrate
+     * command already ended with a failure: a migration may report an exception and carry on.
+     */
     public function exception(?Throwable $e): void
     {
-        if ($this->run === null || $e === null || $this->run['status'] === 'failed') {
+        if ($this->run === null || ! $this->run['awaiting_error']) {
+            return;
+        }
+
+        $this->failed($e);
+        $this->finish('failed');
+    }
+
+    /** The exception that stopped the run. */
+    private function failed(?Throwable $e): void
+    {
+        if ($this->run === null || $e === null || $this->run['error'] !== null) {
             return;
         }
 
@@ -219,6 +241,9 @@ class MigrationMonitor
                 if ($step['status'] === 'running') {
                     $step['status'] = $status === 'success' ? 'done' : 'failed';
                     $step['duration_ms'] = round((microtime(true) - $step['started']) * 1000, 2);
+                }
+                if ($step['status'] === 'failed' && $step['error'] === null) {
+                    $step['error'] = $run['error'];
                 }
             }
             unset($step);

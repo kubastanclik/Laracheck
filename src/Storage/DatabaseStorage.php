@@ -38,8 +38,10 @@ class DatabaseStorage implements Storage
 
         $rows = array_fill_keys(array_keys(self::TABLES), []);
 
-        // a migrate run is part of deploying, not traffic of the new release: it does not mark a deploy
-        if ($meta['release'] !== null && ($first = $batch['events'][0] ?? null) && is_array($first) && ($first['type'] ?? null) !== 'migration_run') {
+        // a migrate run (and whatever it flushes with it, such as deprecation warnings) is part of deploying,
+        // not traffic of the new release: it does not mark a deploy
+        $migrating = in_array('migration_run', array_column(array_filter((array) ($batch['events'] ?? []), 'is_array'), 'type'), true);
+        if ($meta['release'] !== null && ! $migrating && ($first = $batch['events'][0] ?? null) && is_array($first)) {
             $this->attempt(fn () => Deploys::seen($meta['release'], $meta['environment'], self::time($first)));
         }
 
