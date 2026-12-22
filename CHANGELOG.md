@@ -7,6 +7,16 @@ a `### Security` heading: the dashboard then marks the update as a security fix.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+### Fixed
+- Migrations page on Laravel 11 and 12: a failed `php artisan migrate` was stored without its error message (those
+  versions report the exception only after the command ended). An exception a migration reports and survives no
+  longer marks the run as failed.
+- A migrate run, and the warnings it flushes with it, no longer counts as a deploy of the release on the charts.
+- CI: the test suite runs on Laravel 11 again (Composer refuses its releases by default because of security
+  advisories; Laravel 11 no longer gets security fixes) and the GitHub Actions run on Node 24.
+
 ## [0.2.0] - 2026-12-22
 
 First release on Packagist.
@@ -82,5 +92,6 @@ First release on Packagist.
 - First version: exceptions, requests, SQL with N+1 detection, outgoing HTTP, queues, scheduler,
   mail and notifications, alerts by e-mail, Slack, Discord and webhooks.
 
-[Unreleased]: https://github.com/kubastanclik/Laracheck/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/kubastanclik/Laracheck/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/kubastanclik/Laracheck/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/kubastanclik/Laracheck/releases/tag/v0.2.0
